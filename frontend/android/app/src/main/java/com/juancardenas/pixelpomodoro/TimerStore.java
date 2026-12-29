@@ -42,6 +42,17 @@ final class TimerStore {
         c.longEvery = s.optInt("longEvery", c.longEvery);
         c.autoStartBreaks = s.optBoolean("autoStartBreaks", c.autoStartBreaks);
         c.autoStartWork = s.optBoolean("autoStartWork", c.autoStartWork);
+        // Same as activePreset in src/presets.ts: Focus unless another existing preset is selected.
+        JSONArray presets = s.optJSONArray("presets");
+        String selected = s.optString("preset", "focus");
+        for (int i = 0; presets != null && i < presets.length(); i++) {
+            JSONObject p = presets.optJSONObject(i);
+            if (p == null || !selected.equals(p.optString("id"))) continue;
+            c.workMinutes = p.optDouble("minutes", c.workMinutes);
+            c.presetName = p.optString("name", c.presetName);
+            c.breaks = p.optBoolean("breaks", true);
+            break;
+        }
         return c;
     }
 

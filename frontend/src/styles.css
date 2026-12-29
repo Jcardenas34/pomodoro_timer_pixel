@@ -40,7 +40,8 @@ body {
 
 /* .ctl too: the mouse usually rests on Start after clicking it. */
 #frame.idle,
-#frame.idle .ctl {
+#frame.idle .ctl,
+#frame.idle .phase-name {
   cursor: none;
 }
 
@@ -227,19 +228,101 @@ body {
   text-align: center;
 }
 
-/* A sign, not a button: see-through, and it doesn't react to the mouse. */
+.preset-menu {
+  position: relative;
+  pointer-events: auto;
+}
+
+/* Opens the preset menu. See-through, so Start stays the button that stands out. */
 .phase-name {
   font-family: var(--pixel-font);
   font-size: clamp(10px, 1.25vw, 28px);
   color: var(--ui-fg);
   background: rgba(10, 12, 28, 0.72);
-  padding: 0.8em;
+  text-transform: uppercase;
+  cursor: pointer;
+  position: relative;
+  padding: 0.8em 2.2em;
   border: 3px solid var(--ui-fg);
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
-  /* Fits "SHORT BREAK", so the buttons don't move between phases. */
+  /* Fits the longest preset name (PRESET_NAME_MAX), so the buttons never move. */
   box-sizing: content-box;
-  min-width: 11.5em;
+  min-width: 12.5em;
   text-align: center;
+}
+
+.phase-name:hover {
+  background: rgba(41, 54, 111, 0.9);
+}
+
+.phase-name::after {
+  content: "";
+  position: absolute;
+  right: 0.8em;
+  top: calc(50% - 0.25em);
+  border: 0.45em solid transparent;
+  border-top-color: currentColor;
+  border-bottom: 0;
+}
+
+/* Opens upward, over the clock: on a landscape phone there is no room below. */
+.preset-list {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content; /* long names may need more than the box's width */
+  min-width: 100%;
+  z-index: 5;
+  max-height: 55vh;
+  overflow-y: auto;
+  font-family: var(--pixel-font);
+  font-size: clamp(10px, 1.1vw, 24px);
+  background: var(--ui-bg);
+  border: 3px solid var(--ui-fg);
+  box-shadow: 4px 4px 0 #000;
+}
+
+.preset-row {
+  display: flex;
+}
+
+.preset-list button {
+  font: inherit;
+  color: var(--ui-fg);
+  background: none;
+  border: 0;
+  padding: 0.9em 0.8em;
+  cursor: pointer;
+}
+
+.preset-list button:hover,
+.preset-list button:focus-visible {
+  background: #29366f;
+  color: var(--ui-accent);
+  outline: none;
+}
+
+.preset-pick {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  white-space: nowrap;
+}
+
+.preset-list .selected .preset-pick {
+  color: var(--ui-accent);
+}
+
+.preset-list .preset-add {
+  position: sticky; /* stays in view when the list scrolls */
+  bottom: 0;
+  background: var(--ui-bg);
+  width: 100%;
+  text-align: left;
+  border-top: 3px solid var(--ui-fg);
 }
 
 .transport .ctl-play {
@@ -522,6 +605,15 @@ body {
 
   .transport .ctl {
     font-size: clamp(10px, 1.3vw, 20px);
+  }
+
+  .phase-name {
+    min-height: 24px; /* plus padding and border: as tall as the buttons beside it */
+  }
+
+  .preset-list button {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   /* A landscape phone is ~400px tall: let tall panels scroll instead of clipping. */

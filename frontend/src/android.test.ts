@@ -24,6 +24,7 @@ import { PomodoroTimer } from "./timer";
 
 const cfg = {
   workMinutes: 25, shortMinutes: 5, longMinutes: 15, longEvery: 4, autoStartBreaks: true, autoStartWork: false,
+  breaks: true,
 };
 const idle = {
   rev: 0, phase: "work", status: "idle", worksDone: 0, started: false, endsAt: 0, remainingMs: 1_500_000,

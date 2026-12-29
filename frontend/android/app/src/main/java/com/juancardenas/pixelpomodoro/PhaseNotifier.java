@@ -20,15 +20,15 @@ final class PhaseNotifier {
 
     private PhaseNotifier() {}
 
-    static void show(Context context, String finished, boolean soundOn) {
+    static void show(Context context, String finished, TimerState.Config config, boolean soundOn) {
         boolean focus = TimerState.WORK.equals(finished);
         String channel = !soundOn ? SILENT : focus ? BREAK : WORK;
         Uri chime = sound(context, focus ? "chime_break" : "chime_work");
         createChannels(context);
         NotificationCompat.Builder n = new NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_timer)
-            .setContentTitle(focus ? "Focus done" : TimerState.LONG.equals(finished) ? "Long break over" : "Break over")
-            .setContentText(focus ? "Take a break." : "Back to work.")
+            .setContentTitle(focus ? config.presetName + " done" : TimerState.LONG.equals(finished) ? "Long break over" : "Break over")
+            .setContentText(focus ? (config.breaks ? "Take a break." : "Time's up.") : "Back to work.")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(TimerController.openApp(context))
             .setAutoCancel(true);

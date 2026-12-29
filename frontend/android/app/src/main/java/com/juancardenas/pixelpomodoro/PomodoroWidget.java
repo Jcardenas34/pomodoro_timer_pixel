@@ -83,7 +83,7 @@ public class PomodoroWidget extends AppWidgetProvider {
                 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
                 : String.format(Locale.US, "%02d:%02d", s / 60, s % 60));
         }
-        v.setTextViewText(R.id.widget_label, compact ? phaseName(timer) : label(timer));
+        v.setTextViewText(R.id.widget_label, compact ? phaseName(context, timer) : label(context, timer));
         v.setTextViewText(R.id.widget_toggle, context.getString(running ? R.string.widget_pause : R.string.widget_start));
 
         Bitmap scene = compose(art, options);
@@ -100,15 +100,16 @@ public class PomodoroWidget extends AppWidgetProvider {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static String phaseName(JSONObject timer) throws JSONException {
+    private static String phaseName(Context context, JSONObject timer) throws JSONException {
         String phase = timer.getString("phase");
-        return TimerState.WORK.equals(phase) ? "FOCUS" : TimerState.SHORT.equals(phase) ? "SHORT BREAK" : "LONG BREAK";
+        if (TimerState.WORK.equals(phase)) return new TimerStore(context).config().presetName.toUpperCase(Locale.ROOT);
+        return TimerState.SHORT.equals(phase) ? "SHORT BREAK" : "LONG BREAK";
     }
 
     /** Same wording as renderLabel in main.ts. */
-    private static String label(JSONObject timer) throws JSONException {
+    private static String label(Context context, JSONObject timer) throws JSONException {
         String status = timer.getString("status"), task = timer.getString("task");
-        String text = phaseName(timer);
+        String text = phaseName(context, timer);
         if (TimerState.PAUSED.equals(status)) text += " · PAUSED";
         if (TimerState.IDLE.equals(status)) text += " · READY";
         return task.isEmpty() ? text : text + " — " + task;

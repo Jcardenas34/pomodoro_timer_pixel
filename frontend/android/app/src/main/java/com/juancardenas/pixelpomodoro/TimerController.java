@@ -25,6 +25,7 @@ final class TimerController {
 
     private final Context context;
     private final TimerStore store;
+    private final TimerState.Config config;
     private final TimerState state;
     private long rev;
     private Long sessionId;
@@ -33,10 +34,11 @@ final class TimerController {
     private TimerController(Context context) {
         this.context = context.getApplicationContext();
         store = new TimerStore(this.context);
-        state = new TimerState(store.config(), new TimerState.Listener() {
+        config = store.config();
+        state = new TimerState(config, new TimerState.Listener() {
             @Override
             public void onStart(String phase, long now) {
-                if (!TimerState.WORK.equals(phase)) return; // only work is logged, as in main.ts
+                if (!TimerState.WORK.equals(phase) || !config.breaks) return; // only work is logged, as in main.ts
                 try {
                     sessionId = store.startSession(task, phase, now);
                 } catch (JSONException e) {
@@ -131,7 +133,7 @@ final class TimerController {
     private boolean completeIfDue() {
         String finished = state.completeIfDue(System.currentTimeMillis());
         if (finished == null) return false;
-        PhaseNotifier.show(context, finished, store.settings().optBoolean("sound", true));
+        PhaseNotifier.show(context, finished, config, store.settings().optBoolean("sound", true));
         return true;
     }
 

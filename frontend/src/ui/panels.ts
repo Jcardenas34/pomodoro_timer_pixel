@@ -1,6 +1,7 @@
 import type { Settings } from "../bridge";
+import { PRESET_MINUTES_MAX, PRESET_NAME_MAX, type Preset } from "../presets";
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", html = ""): HTMLElementTagNameMap[K] {
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", html = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (className) e.className = className;
   if (html) e.innerHTML = html;
@@ -73,6 +74,63 @@ export class TaskPanel extends Panel {
     this.open();
     this.input.focus();
     this.input.select();
+  }
+}
+
+/** Form for a new preset timer. */
+export class PresetPanel extends Panel {
+  private form = el("form");
+  private name = el("input");
+
+  constructor(onSubmit: (values: Omit<Preset, "id">) => void) {
+    super("New timer");
+    this.name.type = "text";
+    this.name.maxLength = PRESET_NAME_MAX;
+    this.name.placeholder = "e.g. Tea";
+    const minutes = el("input");
+    minutes.type = "number";
+    minutes.min = "1";
+    minutes.max = String(PRESET_MINUTES_MAX);
+    minutes.defaultValue = "10";
+    const breaks = el("input");
+    breaks.type = "checkbox";
+
+    const grid = el("div", "settings-grid");
+    const fields: [string, string, HTMLInputElement][] = [
+      ["name", "Name", this.name],
+      ["minutes", "Minutes", minutes],
+      ["breaks", "Follow with a break", breaks],
+    ];
+    for (const [key, text, input] of fields) {
+      const label = el("label", "", text);
+      input.id = `preset-${key}`;
+      label.htmlFor = input.id;
+      input.required = input !== breaks;
+      grid.append(label, input);
+    }
+    this.name.addEventListener("input", () => this.name.setCustomValidity(""));
+    const hint = el("p", "hint", "With a break, it counts as work and is logged like Focus.");
+    const save = el("button", "ctl panel-action", "Add");
+    save.type = "submit";
+    this.form.append(grid, hint, save);
+    this.form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = this.name.value.trim();
+      if (!name) { // `required` accepts spaces
+        this.name.setCustomValidity("Give the timer a name");
+        this.name.reportValidity();
+        return;
+      }
+      onSubmit({ name, minutes: Number(minutes.value), breaks: breaks.checked });
+      this.close();
+    });
+    this.body.append(this.form);
+  }
+
+  openWith(): void {
+    this.form.reset();
+    this.open();
+    this.name.focus();
   }
 }
 
@@ -202,7 +260,7 @@ export class SettingsPanel extends Panel {
 
     const numbers: [NumberKey, string, number, number][] = [
       ["frameWidth", "Border width (px)", 0, 40],
-      ["workMinutes", "Work (min)", 1, 180],
+      ["workMinutes", "Focus (min)", 1, 180],
       ["shortMinutes", "Short break (min)", 1, 60],
       ["longMinutes", "Long break (min)", 1, 120],
       ["longEvery", "Long break every", 2, 12],

@@ -31,6 +31,13 @@ describe("LocalBackend", () => {
     expect((await reopened.save_settings({})).frameColor).toBe("#ff0000");
   });
 
+  it("keeps preset timers across a restart", async () => {
+    const { kv, api } = setup();
+    const presets = [...DEFAULT_SETTINGS.presets, { id: "tea", name: "Tea", minutes: 3, breaks: false }];
+    await api.save_settings({ presets, preset: "tea" });
+    expect(await new LocalBackend(kv).save_settings({})).toMatchObject({ presets, preset: "tea" });
+  });
+
   it("aggregates work sessions per task like storage.py", async () => {
     const { api, tick } = setup();
     const a = await api.start_session("Write", "work");

@@ -5,6 +5,7 @@
  */
 
 import { isNative, LocalBackend } from "./local";
+import type { Preset } from "./presets";
 
 export interface Settings {
   frameColor: string;
@@ -13,6 +14,10 @@ export interface Settings {
   shortMinutes: number;
   longMinutes: number;
   longEvery: number;
+  /** Timers offered next to Focus. */
+  presets: Preset[];
+  /** Id of the selected preset; "focus" is the built-in one. */
+  preset: string;
   autoStartBreaks: boolean;
   autoStartWork: boolean;
   sound: boolean;

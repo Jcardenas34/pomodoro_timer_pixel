@@ -31,6 +31,7 @@ Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a l
 - **Picture-frame border.** Pick its color and width.
 - **Android home screen widget.** Start, pause and skip without opening the app.
 - **Task label + session log.** Name what you're working on; every focus block is saved to SQLite (desktop) or on-device storage (Android).
+- **Preset timers.** Click the box between Start and Reset to switch from Focus to Work (30 min), Coffee (7 min) or a timer you add yourself.
 - **Configurable cycle.** Work, short and long break lengths, long-break interval, auto-start, chime on/off.
 - **Built for a second monitor.** Full screen on the screen you choose, Start/Pause and Reset stay on screen, and the rest of the controls hide after 3 seconds.
 
@@ -133,7 +134,7 @@ To use the exe:
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\platform-tools\adb.exe"   # installed by scripts/setup-android-sdk.sh
 & $adb devices                                              # the phone should be listed as "device"
-& $adb install -r "release\PixelPomodoro-v1.3.apk"          # -r keeps your settings and history
+& $adb install -r "release\PixelPomodoro-v1.4.apk"          # -r keeps your settings and history
 ```
 
 **On the phone:**
@@ -189,6 +190,7 @@ Without pywebview, the frontend falls back to an in-page backend (`src/local.ts`
 | Key | Action |
 |---|---|
 | Space | start / pause |
+| P | choose a preset timer |
 | R | reset the current phase |
 | N | skip to the next phase |
 | T | set the task you're working on |

@@ -16,6 +16,11 @@ DEFAULT_SETTINGS = {
     "shortMinutes": 5,
     "longMinutes": 15,
     "longEvery": 4,
+    "presets": [
+        {"id": "work", "name": "Work", "minutes": 30, "breaks": True},
+        {"id": "coffee", "name": "Coffee", "minutes": 7, "breaks": False},
+    ],
+    "preset": "focus",
     "autoStartBreaks": True,
     "autoStartWork": False,
     "sound": True,

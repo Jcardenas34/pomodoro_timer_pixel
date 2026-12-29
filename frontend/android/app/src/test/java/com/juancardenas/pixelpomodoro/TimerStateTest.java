@@ -127,4 +127,19 @@ public class TimerStateTest {
         // Logged as ending at its deadline, not when the phone came back.
         assertEquals(Arrays.asList("start work", "complete work " + 25 * MIN + " @" + 25 * MIN), events);
     }
+
+    @Test
+    public void aOneOffTimerResetsWithoutABreak() {
+        cfg.workMinutes = 7;
+        cfg.breaks = false;
+        TimerState t = timer();
+        t.toggle(now);
+        advance(t, 7 * MIN);
+        assertEquals(TimerState.WORK, t.phase);
+        assertEquals(TimerState.IDLE, t.status);
+        assertEquals(7 * MIN, t.remaining(now));
+        t.skip(now);
+        assertEquals(TimerState.WORK, t.phase);
+        assertEquals(0, t.worksDone);
+    }
 }
