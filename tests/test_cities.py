@@ -4,7 +4,7 @@ from pomodoro.assets import builtin_assets, export_demo
 from pomodoro.imaging.cities import CITIES
 from pomodoro.imaging.paint import GROUND_META, H, W
 
-EFFECTS = {"petals", "jacaranda", "leaves", "snow", "mist", "fireflies", "rain"}
+EFFECTS = {"petals", "jacaranda", "leaves", "snow", "mist", "fireflies", "rain", "lights"}
 
 
 @pytest.mark.parametrize("asset_id,name,make", CITIES, ids=[c[0] for c in CITIES])
@@ -61,3 +61,20 @@ def test_fuji_is_unchanged_by_the_city_rework():
     from pomodoro.imaging.builtin import mt_fuji
 
     assert hashlib.sha256(mt_fuji().tobytes()).hexdigest() == "d0972283ad797ad93f2a6c88f35748d8ef5bb732b6303a3121dc7f0859cdecba"
+
+
+def test_la_is_unchanged_by_its_christmas_version():
+    import hashlib
+
+    img, meta = dict((i, m) for i, _, m in CITIES)["builtin:la"]()
+    assert hashlib.sha256(img.tobytes()).hexdigest() == "04092293b7d55185d125030e46ac1b66b19da15d2445cae9967ea6e127275006"
+    assert meta["effect"] == "jacaranda"
+
+
+def test_christmas_la_bulbs_are_painted_where_they_twinkle():
+    img, meta = dict((i, m) for i, _, m in CITIES)["builtin:la-christmas"]()
+    lights = meta["lights"]
+    assert meta["effect"] == "lights" and len(lights) > 100
+    for x, y, color in lights:
+        assert 0 <= x < W and 0 <= y < H
+        assert "#%02x%02x%02x" % img.getpixel((x, y)) == color

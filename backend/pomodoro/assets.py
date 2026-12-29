@@ -12,15 +12,15 @@ from PIL import Image
 from .imaging.builtin import FUJI_META, mt_fuji
 from .imaging.cities import CITIES
 from .imaging.sprite import LATINO_DEMO, render_sheet
-from .imaging.sprite_template import HAIRSTYLE_NAMES, HAIRSTYLES
+from .imaging.sprite_template import DEFAULT_HAIRSTYLE, HAIRSTYLE_NAMES, HAIRSTYLES
 from .storage import Storage
 
 # Bump when a generator changes so installed copies are regenerated.
-BUILTIN_VERSION = 7
+BUILTIN_VERSION = 8
 
 
 def juan_sprites() -> list[tuple[str, str, str, Image.Image, dict]]:
-    """Juan in each hairstyle, with his mustache and clean-shaven.
+    """Juan in each hairstyle, plus one in a Santa hat, with his mustache and clean-shaven.
 
     The picker lists the mustache versions; each "-shaven" sheet names it as its
     `base`, and the frontend swaps to it when the Mustache setting is off. The
@@ -28,17 +28,19 @@ def juan_sprites() -> list[tuple[str, str, str, Image.Image, dict]]:
     """
     shaven = {**LATINO_DEMO, "U": LATINO_DEMO["S"]}
     sprites = []
-    for style, label in HAIRSTYLE_NAMES.items():
-        base_id = f"builtin:juan-{style}"
+    looks = [(f"builtin:juan-{style}", label, style, None) for style, label in HAIRSTYLE_NAMES.items()]
+    looks.append(("builtin:juan-santa", "Santa hat", DEFAULT_HAIRSTYLE, "santa"))
+    for base_id, label, style, hat in looks:
+        extra = {"hairstyle": style, **({"hat": hat} if hat else {})}
         has_mustache = any("U" in "".join(grid) for grid in HAIRSTYLES[style].values())
-        sheet, meta = render_sheet(LATINO_DEMO, style)
+        sheet, meta = render_sheet(LATINO_DEMO, style, hat)
         sprites.append((base_id, "sprite", f"Juan · {label}", sheet,
-                        {**meta, "hairstyle": style, "mustache": has_mustache}))
+                        {**meta, **extra, "mustache": has_mustache}))
         if not has_mustache:
             continue
-        sheet, meta = render_sheet(shaven, style)
+        sheet, meta = render_sheet(shaven, style, hat)
         sprites.append((f"{base_id}-shaven", "sprite", f"Juan · {label} (clean-shaven)", sheet,
-                        {**meta, "hairstyle": style, "mustache": False, "base": base_id}))
+                        {**meta, **extra, "mustache": False, "base": base_id}))
     return sprites
 
 

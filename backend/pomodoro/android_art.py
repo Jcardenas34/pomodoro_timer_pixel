@@ -1,4 +1,4 @@
-"""Launcher icons and splash screens for the Android build, drawn from the built-in art.
+"""Launcher icons, splash screens and the widget preview for the Android build, drawn from the built-in art.
 
     python -m pomodoro --export-android-art frontend/android/app/src/main/res
 """
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from .imaging.builtin import mt_fuji
 from .imaging.sprite import LATINO_DEMO, render_sheet
@@ -64,6 +64,31 @@ def export_windows_icon(path: Path) -> None:
     legacy_icon(256).save(path, format="ICO", sizes=[(s, s) for s in sizes])
 
 
+# 3x5 pixel digits for the widget preview's clock.
+_DIGITS = {"2": "111001111100111", "5": "111100111001111", "0": "111101101101111", ":": "000010000010000"}
+
+
+def widget_preview() -> Image.Image:
+    """What the launcher's widget picker shows: the 4x2 widget with the default scene."""
+    scene = mt_fuji().convert("RGB").crop((0, 20, 320, 180))
+    sprite = _sprite()
+    scene.paste(sprite, (16, 160 - 6 - sprite.height), sprite)
+    draw = ImageDraw.Draw(scene)
+    draw.rounded_rectangle((82, 28, 238, 84), 5, fill=(36, 36, 38))
+    for i, ch in enumerate("25:00"):
+        for k, bit in enumerate(_DIGITS[ch]):
+            if bit == "1":
+                x, y = 93 + i * 28 + k % 3 * 7, 38 + k // 3 * 7
+                draw.rectangle((x, y, x + 6, y + 6), fill=(243, 239, 228))
+    draw.line((82, 56, 238, 56), fill=(0, 0, 0))
+    draw.rectangle((90, 98, 158, 124), fill=(255, 163, 0), outline=(0, 0, 0), width=2)
+    draw.polygon([(118, 104), (118, 118), (132, 111)], fill=(29, 43, 83))
+    draw.rectangle((166, 98, 230, 124), fill=(29, 43, 83), outline=(244, 244, 244), width=2)
+    draw.polygon([(190, 104), (190, 118), (202, 111)], fill=(244, 244, 244))
+    draw.rectangle((203, 104, 205, 118), fill=(244, 244, 244))
+    return _scaled(scene, (960, 480))
+
+
 def export_android_art(res_dir: Path) -> None:
     for density, (legacy_px, layer_px) in DENSITIES.items():
         out = res_dir / f"mipmap-{density}"
@@ -85,6 +110,10 @@ def export_android_art(res_dir: Path) -> None:
     anydpi.mkdir(parents=True, exist_ok=True)
     for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
         (anydpi / name).write_text(adaptive)
+
+    nodpi = res_dir / "drawable-nodpi"
+    nodpi.mkdir(parents=True, exist_ok=True)
+    widget_preview().save(nodpi / "widget_preview.png")
 
     # Splash: the Fuji scene, replacing Capacitor's placeholder in every existing size.
     scene = mt_fuji().convert("RGB")

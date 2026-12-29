@@ -129,6 +129,8 @@ class Wanderer {
 }
 
 interface Particle {
+  /** Part of the scenery: drawn before the sprites instead of in front of them. */
+  behind?: boolean;
   update(dt: number, t: number): void;
   draw(ctx: CanvasRenderingContext2D): void;
 }
@@ -318,6 +320,40 @@ class Raindrop implements Particle {
   }
 }
 
+/** A string-light bulb painted into the scene: dims and flares on its own rhythm (LA at Christmas). */
+class Bulb implements Particle {
+  readonly behind = true;
+  private phase = rand(0, Math.PI * 2);
+  private speed = rand(1.2, 2.6);
+  private level = 0;
+
+  constructor(
+    private x: number,
+    private y: number,
+    private color: string,
+  ) {}
+
+  update(_dt: number, t: number): void {
+    this.level = Math.sin(t * this.speed + this.phase);
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    const { x, y } = this;
+    if (this.level < -0.35) {
+      ctx.fillStyle = "rgba(30, 20, 44, 0.65)"; // off: darken the painted bulb
+      ctx.fillRect(x, y, 1, 1);
+    } else if (this.level > 0.45) {
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = this.color;
+      ctx.fillRect(x - 1, y, 3, 1);
+      ctx.fillRect(x, y - 1, 1, 3);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#fffbe8";
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
 /** Particles for a background's `effect` (older Fuji metadata only has `petals: true`). */
 export function makeParticles(meta: BackgroundMeta): Particle[] {
   const effect = meta.effect ?? (meta.petals ? "petals" : undefined);
@@ -337,6 +373,8 @@ export function makeParticles(meta: BackgroundMeta): Particle[] {
       return n(16, () => new Firefly());
     case "rain":
       return n(90, () => new Raindrop());
+    case "lights":
+      return (meta.lights ?? []).map(([x, y, color]) => new Bulb(x, y, color));
     default:
       return [];
   }
@@ -391,8 +429,9 @@ export class Scene {
       ctx.fillStyle = "#1d2b53";
       ctx.fillRect(0, 0, SCENE_W, SCENE_H);
     }
+    for (const p of this.particles) if (p.behind) p.draw(ctx);
     // Depth-sort so sprites lower on screen draw in front.
     for (const s of [...this.sprites].sort((a, b) => a.y - b.y)) s.draw(ctx);
-    for (const p of this.particles) p.draw(ctx);
+    for (const p of this.particles) if (!p.behind) p.draw(ctx);
   }
 }

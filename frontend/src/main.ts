@@ -62,6 +62,7 @@ async function boot(): Promise<void> {
   const taskPanel = new TaskPanel((t) => {
     task = t;
     renderLabel();
+    android?.save();
   });
   const backgrounds = state.assets.filter((a) => a.kind === "background") as Asset<BackgroundMeta>[];
   const allSprites = state.assets.filter((a) => a.kind === "sprite" && a.active) as Asset<SpriteMeta>[];
@@ -83,7 +84,7 @@ async function boot(): Promise<void> {
         const picked = chosenSprite(settings.sprite);
         if (picked) void scene.setSprites([picked]);
       }
-      void api.save_settings(values);
+      void api.save_settings(values).then(() => android?.refreshWidget());
     },
     backgrounds,
     sprites.map((s) => ({
@@ -112,7 +113,11 @@ async function boot(): Promise<void> {
   const timer = new PomodoroTimer(timerConfig(), isNative() ? () => Date.now() : undefined);
   const android = await AndroidShell.setup({
     timer,
-    soundOn: () => settings.sound,
+    getSession: () => ({ sessionId, task }),
+    setSession: (s) => {
+      sessionId = s.sessionId;
+      task = s.task;
+    },
     closePanel: () => {
       const wasOpen = taskPanel.isOpen || settingsPanel.isOpen;
       taskPanel.close();
@@ -120,9 +125,8 @@ async function boot(): Promise<void> {
       return wasOpen;
     },
   });
-  // Skip the in-app chime if the phase-end notification already played it while the app was hidden.
   const playChime = (kind: "work" | "break") => {
-    if (settings.sound && !android?.chimeAlreadyPlayed()) chime(kind);
+    if (settings.sound) chime(kind);
   };
 
   // Only work phases are logged; that is the time spent on a task.
@@ -133,6 +137,7 @@ async function boot(): Promise<void> {
     }
     if (e.type === "start") {
       sessionId = await api.start_session(task || null, "work");
+      android?.save(); // the state saved at the start had no session id yet
     } else if (sessionId !== null) {
       const id = sessionId;
       sessionId = null;
@@ -206,7 +211,7 @@ async function boot(): Promise<void> {
   function frameLoop(now: number): void {
     let dt = Math.min(MAX_FRAME_S, Math.max(0, (now - last) / 1000));
     last = now;
-    timer.tick();
+    if (!android || android.mayTick) timer.tick();
     clock.show(timer.remainingMs());
     renderLabel();
     while (dt > 0) {

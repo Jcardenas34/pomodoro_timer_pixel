@@ -102,3 +102,28 @@ def test_original_juan_is_kept_pixel_for_pixel():
 
     sheet, _ = render_sheet(LATINO_DEMO, "original")
     assert hashlib.sha256(sheet.tobytes()).hexdigest() == ORIGINAL_SHEET_SHA256
+
+
+def test_santa_hat_shows_in_every_frame_and_fits_the_picker_thumbnail():
+    from pomodoro.imaging.sprite import HAT_COLORS
+
+    sheet, _ = render_sheet(LATINO_DEMO, "sidepart", "santa")
+    red, fur = (*HAT_COLORS["R"], 255), (*HAT_COLORS["F"], 255)
+    for i in range(9):
+        frame = sheet.crop((i * 32, 0, (i + 1) * 32, 32))
+        pixels = [frame.getpixel((x, y)) for x in range(32) for y in range(32)]
+        assert red in pixels and fur in pixels
+        x0, y0, x1, _ = frame.getbbox()
+        assert x0 >= 7 and x1 <= 25 and y0 >= 2  # .sprite-thumb crop in styles.css
+        # No hair pokes out above the brim.
+        assert not any(frame.getpixel((x, y))[:3] == LATINO_DEMO["H"] for x in range(32) for y in range(11))
+
+
+def test_santa_juan_has_a_clean_shaven_variant():
+    from pomodoro.assets import juan_sprites
+
+    sprites = {s[0]: s for s in juan_sprites()}
+    assert sprites["builtin:juan-santa"][4]["mustache"] is True
+    shaven = sprites["builtin:juan-santa-shaven"]
+    assert shaven[4]["base"] == "builtin:juan-santa" and shaven[4]["mustache"] is False
+    assert (*LATINO_DEMO["U"], 255) not in {c for _, c in shaven[3].getcolors(maxcolors=256)}

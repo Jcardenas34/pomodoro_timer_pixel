@@ -22,7 +22,7 @@ def _meta(effect: str) -> dict:
 
 
 # --- Los Angeles: golden hour, Hollywood sign, Griffith Observatory, palms ----
-def los_angeles() -> tuple[Image.Image, dict]:
+def _la_canvas() -> Canvas:
     c = Canvas(90028)
     sky = [(58, 48, 110), (122, 58, 118), (200, 86, 104), (244, 130, 90), (255, 178, 96), (255, 216, 140)]
     c.sky(sky, 130)
@@ -108,7 +108,114 @@ def los_angeles() -> tuple[Image.Image, dict]:
     for x in (24, 104, 184, 284):
         c.lamp(x, 158, 18, (44, 34, 54), (255, 220, 150))
     c.birds(6, 60, 200, 14, 40, (90, 50, 90))
-    return c.img, _meta("jacaranda")
+    return c
+
+
+def los_angeles() -> tuple[Image.Image, dict]:
+    return _la_canvas().img, _meta("jacaranda")
+
+
+# --- Los Angeles at Christmas: the same golden hour, decorated ----------------
+SLEIGH = [
+    "..............................#.#..",
+    ".........................#.#...#...",
+    "....##..............#.#...#...###..",
+    "#...###..............#...###.####..",
+    "##.#####..##.......####.####.#..#..",
+    "########....####.#####..#..#.......",
+    ".######..........#..#..............",
+    "#......#...........................",
+    ".######............................",
+]
+
+
+def los_angeles_christmas() -> tuple[Image.Image, dict]:
+    c = _la_canvas()
+    red, red_dark, white = (214, 40, 48), (150, 26, 50), (244, 238, 222)
+    colors = [(255, 80, 70), (255, 214, 90), (110, 230, 120), (110, 190, 255)]
+    wire = (44, 34, 54)
+    # Bulbs are painted lit, so still copies (thumbnails, the Android widget) look
+    # switched on; the frontend dims and flares them at these same pixels.
+    lights: list[list] = []
+
+    def bulb(x: float, y: float, i: int) -> None:
+        x, y = int(x), int(y)
+        if 0 <= x < W and 0 <= y < H:
+            color = colors[i % len(colors)]
+            c.put(x, y, color)
+            lights.append([x, y, "#%02x%02x%02x" % color])
+
+    # Santa's sleigh crossing the sun.
+    for dy, row in enumerate(SLEIGH):
+        for dx, ch in enumerate(row):
+            if ch == "#":
+                c.put(214 + dx, 24 + dy, (38, 30, 58))
+    # Santa hat hung on the H of the sign.
+    for y, x0, x1 in ((86, 7, 9), (87, 6, 9), (88, 5, 9), (89, 4, 9)):
+        c.rect(x0, y, x1, y + 1, red)
+    c.rect(3, 90, 10, 91, white)
+    c.rect(9, 87, 11, 89, white)
+    # Observatory: lights along the parapet and over the main dome.
+    b = 101  # foot of its wall, int(near_ridge(284)) + 2 in _la_canvas
+    for i, x in enumerate(range(266, 303, 4)):
+        if abs(x - 284) > 7:
+            bulb(x, b - 7, i)
+    for i, (dx, dy) in enumerate(((-6, -12), (-3, -15), (3, -15), (6, -12))):
+        bulb(284 + dx, b + dy, i)
+    # Lights wound up the palm trunks, following the trunk's lean.
+    for n, (x, h) in enumerate(((56, 72), (156, 92), (212, 76), (248, 84), (312, 90))):
+        for k, i in enumerate(range(4, h - 4, 4)):
+            lean = round(3 * math.sin(i / h * math.pi / 2))
+            bulb(x + lean + (1 if k % 2 else -1), 158 - i, k + n)
+    # Strings swagged from lamp to lamp (and off both edges).
+    posts = [-56, 24, 104, 184, 264, 344]
+    for n, (x0, x1) in enumerate(zip(posts, posts[1:])):
+        for x in range(x0, x1 + 1):
+            t = (x - x0) / (x1 - x0)
+            y = 141 + round(9 * 4 * t * (1 - t))
+            c.put(x, y, wire)
+            if x not in (x0, x1) and (x - x0) % 5 == 0:
+                bulb(x, y + 1, (x - x0) // 5 + n)
+    c.lamp(264, 158, 18, wire, (255, 220, 150))
+    # Hedge lights.
+    for x in range(8, W, 22):
+        for i, (dx, dy) in enumerate(((-3, -3), (0, -6), (3, -3))):
+            bulb(x + dx, 158 + dy, i + x // 22)
+    # Wreath with a red bow on each lamp post.
+    leaf_dark, leaf, leaf_hi = (22, 74, 52), (34, 108, 62), (70, 150, 78)
+    for x in (24, 104, 184, 264):
+        for dx, dy in ((-1, -2), (0, -2), (1, -2), (-2, -1), (2, -1), (-2, 0), (2, 0), (-2, 1), (2, 1),
+                       (-1, 2), (1, 2)):
+            c.put(x + dx, 148 + dy, leaf_hi if dy < 0 else leaf)
+        c.rect(x - 1, 150, x + 2, 151, red)
+        c.put(x - 1, 151, red_dark)
+        c.put(x + 1, 151, red_dark)
+    # The big tree on the lawn: four flared tiers, garlands, presents and a star.
+    tx, top, base = 290, 110, 158
+    c.rect(tx - 2, base - 4, tx + 3, base, (82, 50, 40))
+    for y in range(top, base - 3):
+        tier, step = divmod(y - top, 12)
+        half = 1 + tier * 3 + round(step * 0.75)
+        for x in range(tx - half, tx + half + 1):
+            edge = x - tx + half
+            shade = leaf_hi if edge < 2 else leaf_dark if x > tx + half * 0.4 or step == 11 else leaf
+            c.put(x, y, shade)
+        if step in (5, 10):
+            for k, x in enumerate(range(tx - half + 1 + tier % 2, tx + half, 4)):
+                bulb(x, y - (k % 2), k + tier + step)
+    star = (255, 240, 170)
+    c.rect(tx, top - 5, tx + 1, top + 1, star)
+    c.rect(tx - 2, top - 3, tx + 3, top - 2, star)
+    c.put(tx - 1, top - 1, star)
+    c.put(tx + 1, top - 1, star)
+    for x, w, h, box, ribbon in ((276, 7, 5, red, (255, 214, 130)), (298, 8, 6, (62, 86, 150), white),
+                                 (284, 5, 4, white, red)):
+        c.rect(x, base - h, x + w, base, box)
+        c.rect(x + w // 2, base - h, x + w // 2 + 1, base, ribbon)
+        c.rect(x + w // 2 - 1, base - h - 1, x + w // 2 + 2, base - h, ribbon)
+    # Drop bulbs that later layers covered, so nothing blinks on top of a present.
+    lit = [p for p in lights if "#%02x%02x%02x" % c.get(p[0], p[1]) == p[2]]
+    return c.img, {**_meta("lights"), "lights": lit}
 
 
 # --- Bologna: warm evening, Due Torri, terracotta roofs, porticoes ---------
@@ -1054,6 +1161,7 @@ def london() -> tuple[Image.Image, dict]:
 CITIES = [
     ("builtin:london", "London, England", london),
     ("builtin:la", "Los Angeles, CA", los_angeles),
+    ("builtin:la-christmas", "Los Angeles · Christmas", los_angeles_christmas),
     ("builtin:bologna", "Bologna, Italy", bologna),
     ("builtin:paris", "Paris, France", paris),
     ("builtin:geneva", "Geneva, Switzerland", geneva),

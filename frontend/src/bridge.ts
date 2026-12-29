@@ -23,7 +23,7 @@ export interface Settings {
   mustache: boolean;
 }
 
-export type BackgroundEffect = "petals" | "jacaranda" | "leaves" | "snow" | "mist" | "fireflies" | "rain";
+export type BackgroundEffect = "petals" | "jacaranda" | "leaves" | "snow" | "mist" | "fireflies" | "rain" | "lights";
 
 export interface BackgroundMeta {
   groundTop: number;
@@ -33,6 +33,8 @@ export interface BackgroundMeta {
   effect?: BackgroundEffect;
   /** Scene pixel where the effect originates (mist: the top of the Jet d'Eau). */
   effectOrigin?: [number, number];
+  /** Bulbs painted into the scene (effect "lights"): x, y, CSS color. */
+  lights?: [number, number, string][];
 }
 
 export type Direction = "down" | "up" | "right";
@@ -45,6 +47,7 @@ export interface SpriteMeta {
   walk: Record<Direction, number[]>;
   idle: Record<Direction, number>;
   hairstyle?: string;
+  hat?: string;
   mustache?: boolean;
   /** Set on a variant sheet (e.g. clean-shaven): the id of the sprite it varies. */
   base?: string;

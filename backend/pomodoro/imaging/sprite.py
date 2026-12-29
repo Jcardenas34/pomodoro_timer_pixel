@@ -30,6 +30,14 @@ LATINO_DEMO: dict[str, RGB] = {
     "b": (176, 176, 190),
 }
 
+# Santa hat colors, the same whoever wears it.
+HAT_COLORS: dict[str, RGB] = {
+    "R": (214, 40, 48),
+    "r": (150, 26, 50),
+    "F": (250, 246, 238),
+    "f": (206, 204, 218),
+}
+
 
 def shade(color: RGB, factor: float = 0.78) -> RGB:
     """Darker variant of a color, used to derive shadow roles."""
@@ -60,9 +68,11 @@ def palette_from_colors(hair: RGB, skin: RGB, shirt: RGB, pants: RGB, shoes: RGB
     }
 
 
-def render_sheet(palette: dict[str, RGB], hairstyle: str = DEFAULT_HAIRSTYLE) -> tuple[Image.Image, dict]:
+def render_sheet(palette: dict[str, RGB], hairstyle: str = DEFAULT_HAIRSTYLE,
+                 hat: str | None = None) -> tuple[Image.Image, dict]:
     """Return (RGBA sheet with frames laid out horizontally, frontend metadata)."""
-    frames = build_frames(hairstyle)
+    frames = build_frames(hairstyle, hat)
+    palette = {**HAT_COLORS, **palette}
     sheet = Image.new("RGBA", (FRAME_W * len(frames), FRAME_H), (0, 0, 0, 0))
     px = sheet.load()
     for i, rows in enumerate(frames):

@@ -90,4 +90,48 @@ describe("PomodoroTimer", () => {
     timer.configure({ ...cfg, workMinutes: 10 });
     expect(timer.remainingMs()).toBe(50 * 60_000 - 1_000);
   });
+
+  it("continues from a snapshot without repeating events", () => {
+    const a = setup();
+    a.timer.start();
+    a.advance(60_000);
+    const saved = JSON.parse(JSON.stringify(a.timer.snapshot()));
+    let t = 60_000 + 30_000; // 30 s pass before the app is back
+    const events: TimerEvent[] = [];
+    const b = new PomodoroTimer(cfg, () => t);
+    b.on((e) => events.push(e));
+    b.restore(saved);
+    expect(b.status).toBe("running");
+    expect(b.remainingMs()).toBe(25 * 60_000 - 90_000);
+    expect(events).toEqual([]);
+    t = 25 * 60_000;
+    b.tick();
+    expect(events.map((e) => e.type)).toEqual(["complete", "start"]);
+    expect(b.worksDone).toBe(1);
+  });
+
+  it("restores a paused phase, but gives an unstarted one the current duration", () => {
+    const { timer, advance } = setup();
+    timer.start();
+    advance(10_000);
+    timer.pause();
+    const later = new PomodoroTimer({ ...cfg, workMinutes: 50 }, () => 0);
+    later.restore(timer.snapshot());
+    expect(later.remainingMs()).toBe(25 * 60_000 - 10_000);
+    timer.reset();
+    later.restore(timer.snapshot());
+    expect(later.remainingMs()).toBe(50 * 60_000);
+  });
+
+  it("reports every change once it has settled, but not the passing of time", () => {
+    const { timer, advance } = setup();
+    const seen: string[] = [];
+    timer.onChange = () => seen.push(`${timer.phase} ${timer.status}`);
+    timer.start();
+    advance(1_000);
+    timer.pause();
+    timer.skip();
+    timer.configure(cfg);
+    expect(seen).toEqual(["work running", "work paused", "short idle", "short idle"]);
+  });
 });

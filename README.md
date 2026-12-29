@@ -2,7 +2,7 @@
 
 **An 8-bit pomodoro timer for your second monitor, and now your phone.**
 
-A split-flap countdown like an old railway board sits over a hand-coded pixel-art city. A little pixel person walks around, and the weather falls around him. Ten scenes, from Mt Fuji to Mexico City.
+A split-flap countdown like an old railway board sits over a hand-coded pixel-art city. A little pixel person walks around, and the weather falls around him. Eleven scenes, from Mt Fuji to Mexico City.
 
 ![Windows](https://img.shields.io/badge/Windows-desktop%20%2B%20.exe-0078D6?logo=windows&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)
@@ -26,9 +26,10 @@ Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a l
 ## Features
 
 - **Split-flap clock.** Each digit flips like a railway departure board.
-- **Ten pixel-art cities**, all generated in code (Python + Pillow), each with its own weather: cherry petals, rain with splashes, snow, fountain mist, fireflies, jacaranda petals, autumn leaves.
-- **A walking sprite** with four hairstyles and a mustache toggle, built from a role-coded walk-cycle template.
+- **Eleven pixel-art scenes**, all generated in code (Python + Pillow), each with its own weather: cherry petals, rain with splashes, snow, fountain mist, fireflies, jacaranda petals, autumn leaves, twinkling Christmas lights.
+- **A walking sprite** with four hairstyles, a Santa hat and a mustache toggle, built from a role-coded walk-cycle template.
 - **Picture-frame border.** Pick its color and width.
+- **Android home screen widget.** Start, pause and skip without opening the app.
 - **Task label + session log.** Name what you're working on; every focus block is saved to SQLite (desktop) or on-device storage (Android).
 - **Configurable cycle.** Work, short and long break lengths, long-break interval, auto-start, chime on/off.
 - **Built for a second monitor.** Full screen on the screen you choose, and the controls hide after 3 seconds.
@@ -42,6 +43,7 @@ Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a l
 | ![Paris](docs/screenshots/scene-paris.png) **Paris** · dusk · autumn leaves | ![Geneva](docs/screenshots/scene-geneva.png) **Geneva** · bright morning · fountain mist |
 | ![Uppsala](docs/screenshots/scene-uppsala.png) **Uppsala** · winter twilight · snow | ![Stockholm](docs/screenshots/scene-stockholm.png) **Stockholm** · pink twilight · snow |
 | ![Arlington](docs/screenshots/scene-arlington.png) **Arlington** · Texas sunset · fireflies | ![Mexico City](docs/screenshots/scene-cdmx.png) **Mexico City** · hazy afternoon · jacaranda |
+| ![Los Angeles at Christmas](docs/screenshots/scene-la-christmas.png) **Los Angeles · Christmas** · golden hour · twinkling lights | |
 | ![Settings panel with background and sprite pickers](docs/screenshots/settings.png) **Settings**: scene, sprite, frame, durations | ![Control bar shown on mouse move](docs/screenshots/controls.png) **Controls** appear on mouse move or tap |
 
 ## Quick start
@@ -126,13 +128,29 @@ To use the exe:
 
 **Install the prebuilt APK:** grab `PixelPomodoro-*.apk` from [Releases](https://github.com/Jcardenas34/pomodoro_timer_pixel/releases/latest), open it on the phone, and allow "install unknown apps" when asked. Installing a newer APK over the old one keeps your settings and history.
 
+**Or install over USB from Windows:** turn on USB debugging (see [below](#build-the-apk-yourself-wsl-no-sudo)), plug the phone in, and run these in PowerShell from the project folder, one at a time. Use the path of the APK you downloaded or built:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\platform-tools\adb.exe"   # installed by scripts/setup-android-sdk.sh
+& $adb devices                                              # the phone should be listed as "device"
+& $adb install -r "release\PixelPomodoro-v1.2.apk"          # -r keeps your settings and history
+```
+
 **On the phone:**
 - The app is landscape and immersive full screen.
 - Tap anywhere to show the controls: Start/Pause, Reset, Skip phase, Set task, Settings.
 - Back closes a panel. When no panel is open, Back minimizes the app.
 - The screen stays on while the timer runs.
 - If you lock the phone or switch apps mid-phase, a notification plays the same 8-bit chime at the deadline. Allow notifications when asked on first launch. If the phone is on silent, the chime stays silent.
+- The timer keeps going if you close the app or restart the phone.
 - Photo upload is not included on Android.
+
+**Home screen widget:** long-press the home screen, choose Widgets, and drag out *Pixel Pomodoro* (4×2, resizable down to one row).
+- It shows your scene and sprite as a still picture, with the countdown, phase and task. At one row tall it leaves out the task.
+- **Start/Pause** and **Skip** work with the app closed. Tapping anywhere else opens the app.
+- Android may show an alarm icon while the timer runs, because phase ends use an alarm-clock alarm to be on time.
+- Open the app once first and allow notifications, or phase ends will be silent.
+- With auto-start on, the next phase starts by itself even with the app closed. If both auto-start options are on, it keeps cycling until you pause it.
 
 #### Build the APK yourself (WSL, no sudo)
 
@@ -189,6 +207,7 @@ Open Settings (`S`, or tap Settings on the phone) and tap a thumbnail to switch 
 | Mt Fuji | Fuji, cherry tree, lake | sunset | cherry petals |
 | London | Elizabeth Tower (Big Ben), Parliament, Westminster Bridge, the Eye, the Shard, a Routemaster bus, a black cab, phone boxes | rainy blue hour | rain with splashes |
 | Los Angeles | Hollywood sign, Griffith Observatory, palms, the 101, Walk of Fame stars | golden hour | jacaranda petals |
+| Los Angeles · Christmas | the LA scene with a big lit tree, lights on the palms and lamps, wreaths, a sleigh crossing the sun | golden hour | twinkling lights |
 | Bologna | Due Torri, San Luca on its hill, green shutters, porticoes, café parasols, a Vespa | warm evening | autumn leaves |
 | Paris | lattice Eiffel Tower, Sacré-Cœur, Haussmann balconies, the Seine, a bateau-mouche, bouquinistes, a café, a Morris column | dusk | autumn leaves |
 | Geneva | Jet d'Eau, Mont Blanc, Vieille Ville and St-Pierre, Swiss flags on a quay flagpole and on the paddle steamer, the Horloge fleurie | bright morning | fountain mist |
@@ -202,8 +221,9 @@ The walking sprite is **Juan**. Pick his look under Settings → Sprite:
 - **Crew cut** (short)
 - **Side part** (short-medium, the default)
 - **Wavy** (medium)
+- **Santa hat** (over the side part)
 
-The **Mustache** checkbox under the picker turns the mustache on or off for the three hairstyles; the thumbnails follow it. Both choices are saved, and switching swaps him in place on the path.
+The **Mustache** checkbox under the picker turns the mustache on or off for every look except the original; the thumbnails follow it. Both choices are saved, and switching swaps him in place on the path.
 
 **To add a scene:**
 1. Write a generator in `backend/pomodoro/imaging/cities.py` using the `paint.py` helpers.
@@ -215,11 +235,14 @@ Keep the landmark on a side third, because the clock covers the middle of the sc
 
 **To add a hairstyle:** add 16×16 head grids for `down`, `up` and `right` to `HAIRSTYLES` in `sprite_template.py`, give it a name in `HAIRSTYLE_NAMES`, and bump `BUILTIN_VERSION`. Role `U` is facial hair; a palette can map it to the skin color for a clean-shaven sprite.
 
+**To add a hat:** add `down`, `up` and `right` grids to `HATS` in `sprite_template.py` and a look to `juan_sprites()` in `assets.py`, then bump `BUILTIN_VERSION`.
+
 ## Tests
 
 ```bash
 python3 -m pytest tests        # art generators, sprite template, storage, chimes
 cd frontend && npm test        # timer state machine, scene, on-device backend
+cd android && ./gradlew testDebugUnitTest           # native timer rules
 ```
 
 ## Regenerating the screenshots
@@ -236,16 +259,19 @@ cd ../frontend && npm run build && npm run screenshots
 ## Project layout
 
 - `backend/pomodoro/imaging/builtin.py`: procedural Mt Fuji scene (320×180)
-- `backend/pomodoro/imaging/cities.py`, `paint.py`: the nine city scenes and their shared pixel helpers
+- `backend/pomodoro/imaging/cities.py`, `paint.py`: the city scenes and their shared pixel helpers
 - `backend/pomodoro/imaging/sprite_template.py`: role-coded walk-cycle template (hair/skin/shirt/pants/shoes)
 - `backend/pomodoro/imaging/sprite.py`: recolors the template into a sprite sheet
-- `backend/pomodoro/audio.py`, `android_art.py`: chime WAVs, launcher icons, splash (`--export-android`), Windows icon
+- `backend/pomodoro/audio.py`, `android_art.py`: chime WAVs, launcher icons, splash, widget preview (`--export-android`), Windows icon
 - `frontend/src/flipclock.ts`: split-flap digits
 - `frontend/src/scene.ts`: canvas scene, wandering sprites, weather effects
 - `frontend/src/timer.ts`: deadline-based pomodoro state machine
 - `frontend/src/local.ts`: on-device backend (Android and browser), mirrors `storage.py`
-- `frontend/src/android.ts`: keep-awake, phase-end chime notification, back button
+- `frontend/src/android.ts`: keep-awake, handing the timer to native code and back, back button
 - `frontend/android/`: Capacitor Android project (landscape, immersive `MainActivity`)
+  - `TimerState.java`: the rules of `timer.ts` for when the app is closed; keep the two in step
+  - `TimerController.java`, `TimerStore.java`, `TimerReceiver.java`: shared timer state, alarms, widget buttons
+  - `PomodoroWidget.java`, `PhaseNotifier.java`: home screen widget, phase-end chime
 - `PixelPomodoro.spec`, `scripts/build-exe.ps1`: Windows exe build
 
 ## Roadmap
@@ -254,6 +280,8 @@ cd ../frontend && npm run build && npm run screenshots
 - [x] Android app
 - [x] Nine more city scenes with weather effects
 - [x] Sprite hairstyles
+- [x] Android home screen widget
+- [x] Christmas LA and a Santa hat
 - [x] Single-file Windows `.exe`
 - [ ] Stats panel (session logging is already in place)
 - [ ] Photo bank: upload photos → 8-bit backgrounds and likeness sprites

@@ -15,8 +15,20 @@ export type TimerEvent =
   | { type: "complete"; phase: Phase; elapsedMs: number }
   | { type: "abort"; phase: Phase; elapsedMs: number };
 
+/** Everything needed to carry on elsewhere: after a restart, or in the Android widget. */
+export interface TimerSnapshot {
+  phase: Phase;
+  status: Status;
+  worksDone: number;
+  started: boolean;
+  /** Deadline on the timer's own clock (wall clock on Android). Only meaningful while running. */
+  endsAt: number;
+  remainingMs: number;
+}
+
 /**
- * Pomodoro state machine. Time is derived from a deadline (endsAt) rather than
+ * Pomodoro state machine. TimerState.java follows the same rules while the Android app is
+ * closed; keep the two in step. Time is derived from a deadline (endsAt) rather than
  * counting ticks, so it never drifts even if frames are dropped.
  */
 export class PomodoroTimer {
@@ -29,6 +41,8 @@ export class PomodoroTimer {
   private pausedRemaining = 0;
   private started = false; // has the current phase begun at all?
   private listeners: ((e: TimerEvent) => void)[] = [];
+  /** Called after any change other than time passing, including pause and new durations. */
+  onChange: () => void = () => {};
 
   constructor(
     private cfg: TimerConfig,
@@ -63,6 +77,22 @@ export class PomodoroTimer {
   configure(cfg: TimerConfig): void {
     this.cfg = cfg;
     if (!this.started) this.pausedRemaining = this.durationMs();
+    this.onChange();
+  }
+
+  snapshot(): TimerSnapshot {
+    const { phase, status, worksDone, started, endsAt } = this;
+    return { phase, status, worksDone, started, endsAt, remainingMs: this.remainingMs() };
+  }
+
+  /** Adopt a saved state without emitting events: whoever saved it already handled them. */
+  restore(s: TimerSnapshot): void {
+    this.phase = s.phase;
+    this.status = s.status;
+    this.worksDone = s.worksDone;
+    this.started = s.started;
+    this.endsAt = s.endsAt;
+    this.pausedRemaining = s.started ? s.remainingMs : this.durationMs();
   }
 
   start(): void {
@@ -73,12 +103,14 @@ export class PomodoroTimer {
       this.started = true;
       this.emit({ type: "start", phase: this.phase });
     }
+    this.onChange();
   }
 
   pause(): void {
     if (this.status !== "running") return;
     this.pausedRemaining = this.remainingMs();
     this.status = "paused";
+    this.onChange();
   }
 
   toggle(): void {
@@ -132,5 +164,6 @@ export class PomodoroTimer {
     this.started = false;
     this.pausedRemaining = this.durationMs();
     if (autoStart) this.start();
+    else this.onChange();
   }
 }

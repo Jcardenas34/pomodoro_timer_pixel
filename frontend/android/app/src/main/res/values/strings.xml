@@ -4,4 +4,9 @@
     <string name="title_activity_main">Pixel Pomodoro</string>
     <string name="package_name">com.juancardenas.pixelpomodoro</string>
     <string name="custom_url_scheme">com.juancardenas.pixelpomodoro</string>
+    <string name="widget_description">Pomodoro countdown over your chosen scene, with start, pause and skip</string>
+    <string name="widget_start">Start</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_skip">Skip</string>
+    <string name="widget_placeholder" translatable="false">25:00</string>
 </resources>
