@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PomodoroTimer, primaryActionLabel, type TimerConfig, type TimerEvent } from "./timer";
+import { activePreset } from "./presets";
+import { PomodoroTimer, TOGGLE_LABEL, type TimerConfig, type TimerEvent } from "./timer";
 
 const cfg: TimerConfig = {
   workMinutes: 25,
@@ -8,6 +9,7 @@ const cfg: TimerConfig = {
   longEvery: 4,
   autoStartBreaks: true,
   autoStartWork: false,
+  breaks: true,
 };
 
 function setup(overrides: Partial<TimerConfig> = {}) {
@@ -136,11 +138,52 @@ describe("PomodoroTimer", () => {
   });
 });
 
-describe("primaryActionLabel", () => {
-  it("says what a click will do, and to which phase", () => {
-    expect(primaryActionLabel("work", "idle")).toBe("Start focus");
-    expect(primaryActionLabel("work", "running")).toBe("Pause focus");
-    expect(primaryActionLabel("short", "paused")).toBe("Resume short break");
-    expect(primaryActionLabel("long", "idle")).toBe("Start long break");
+describe("presets", () => {
+  const coffee = { ...cfg, workMinutes: 7, breaks: false };
+
+  it("a one-off timer resets when done, without a break or a place in the cycle", () => {
+    const { timer, events, advance } = setup(coffee);
+    timer.start();
+    advance(7 * 60_000);
+    expect(events.map((e) => e.type)).toEqual(["start", "complete"]);
+    expect(timer.snapshot()).toMatchObject({ phase: "work", status: "idle", worksDone: 0, remainingMs: 7 * 60_000 });
+    timer.skip();
+    expect(timer.snapshot()).toMatchObject({ phase: "work", status: "idle", worksDone: 0 });
+  });
+
+  it("switching mid-phase reports the time spent on the old timer", () => {
+    const { timer, events, advance } = setup();
+    timer.start();
+    advance(10 * 60_000);
+    timer.select(coffee);
+    expect(events.at(-1)).toEqual({ type: "abort", phase: "work", elapsedMs: 10 * 60_000 });
+    expect(timer.status).toBe("idle");
+    expect(timer.remainingMs()).toBe(7 * 60_000);
+  });
+
+  it("switching during a break leaves the break and keeps the cycle", () => {
+    const { timer, advance } = setup();
+    timer.start();
+    advance(25 * 60_000);
+    expect(timer.phase).toBe("short");
+    timer.select(coffee);
+    expect(timer.snapshot()).toMatchObject({ phase: "work", status: "idle", worksDone: 1 });
+  });
+
+  it("falls back to Focus when the selected preset is gone", () => {
+    const s = { workMinutes: 25, presets: [{ id: "tea", name: "Tea", minutes: 3, breaks: false }], preset: "tea" };
+    expect(activePreset(s).minutes).toBe(3);
+    expect(activePreset({ ...s, presets: [] })).toMatchObject({ id: "focus", minutes: 25, breaks: true });
+  });
+});
+
+describe("TOGGLE_LABEL", () => {
+  it("says what toggle() will do next", () => {
+    const { timer } = setup();
+    expect(TOGGLE_LABEL[timer.status]).toBe("Start");
+    timer.toggle();
+    expect(TOGGLE_LABEL[timer.status]).toBe("Pause");
+    timer.toggle();
+    expect(TOGGLE_LABEL[timer.status]).toBe("Resume");
   });
 });

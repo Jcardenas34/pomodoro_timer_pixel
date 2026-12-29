@@ -17,6 +17,11 @@ export const DEFAULT_SETTINGS: Settings = {
   shortMinutes: 5,
   longMinutes: 15,
   longEvery: 4,
+  presets: [
+    { id: "work", name: "Work", minutes: 30, breaks: true },
+    { id: "coffee", name: "Coffee", minutes: 7, breaks: false },
+  ],
+  preset: "focus",
   autoStartBreaks: true,
   autoStartWork: false,
   sound: true,

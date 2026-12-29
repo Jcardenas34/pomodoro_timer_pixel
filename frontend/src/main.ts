@@ -8,8 +8,10 @@ import { FlipClock } from "./flipclock";
 import { isNative } from "./local";
 import { Scene } from "./scene";
 import { chime } from "./sound";
-import { PomodoroTimer, primaryActionLabel } from "./timer";
-import { SettingsPanel, TaskPanel } from "./ui/panels";
+import { activePreset, FOCUS_ID } from "./presets";
+import { BREAK_NAME, PomodoroTimer, TOGGLE_LABEL } from "./timer";
+import { PresetMenu } from "./ui/preset-menu";
+import { PresetPanel, SettingsPanel, TaskPanel } from "./ui/panels";
 
 const CONTROLS_HIDE_MS = 3000;
 
@@ -63,7 +65,25 @@ async function boot(): Promise<void> {
   }
   const [playButton, resetButton] = transportButtons.map(makeButton);
   const playLabel = playButton.querySelector(".ctl-label")!;
-  transport.append(playButton, resetButton);
+  const presetMenu = new PresetMenu({
+    onPick: (id) => {
+      if (id === activePreset(settings).id && timer.phase === "work") return; // already there
+      selectPreset({ preset: id });
+    },
+    onRemove: (id) => {
+      const presets = settings.presets.filter((p) => p.id !== id);
+      if (id === settings.preset) selectPreset({ presets, preset: FOCUS_ID });
+      else saveSettings({ presets });
+      presetMenu.render(settings);
+    },
+    onOpen: () => presetMenu.openWith(settings),
+    onAdd: () => presetPanel.openWith(),
+  });
+  const presetPanel = new PresetPanel((values) => {
+    const added = { id: `p${Date.now().toString(36)}`, ...values };
+    selectPreset({ presets: [...settings.presets, added], preset: added.id });
+  });
+  transport.append(playButton, presetMenu.el, resetButton);
   controls.append(...barButtons.map(makeButton));
 
   const taskPanel = new TaskPanel((t) => {
@@ -91,7 +111,7 @@ async function boot(): Promise<void> {
         const picked = chosenSprite(settings.sprite);
         if (picked) void scene.setSprites([picked]);
       }
-      void api.save_settings(values).then(() => android?.refreshWidget());
+      storeSettings(values);
     },
     backgrounds,
     sprites.map((s) => ({
@@ -104,12 +124,22 @@ async function boot(): Promise<void> {
     })),
   );
 
-  frame.append(scene.canvas, center, controls, taskPanel.el, settingsPanel.el);
+  const panels = [taskPanel, settingsPanel, presetPanel];
+  const overlays = [...panels, presetMenu];
+  /** Close whatever is open; false if nothing was. */
+  function closeOverlays(): boolean {
+    const wasOpen = overlays.some((o) => o.isOpen);
+    for (const o of overlays) o.close();
+    return wasOpen;
+  }
+
+  frame.append(scene.canvas, center, controls, ...panels.map((p) => p.el));
   app.append(frame);
 
   // --- timer -----------------------------------------------------------
   const timerConfig = () => ({
-    workMinutes: settings.workMinutes,
+    workMinutes: activePreset(settings).minutes,
+    breaks: activePreset(settings).breaks,
     shortMinutes: settings.shortMinutes,
     longMinutes: settings.longMinutes,
     longEvery: settings.longEvery,
@@ -125,24 +155,35 @@ async function boot(): Promise<void> {
       sessionId = s.sessionId;
       task = s.task;
     },
-    closePanel: () => {
-      const wasOpen = taskPanel.isOpen || settingsPanel.isOpen;
-      taskPanel.close();
-      settingsPanel.close();
-      return wasOpen;
-    },
+    closePanel: closeOverlays,
   });
   const playChime = (kind: "work" | "break") => {
     if (settings.sound) chime(kind);
   };
 
-  // Only work phases are logged; that is the time spent on a task.
+  function storeSettings(values: Partial<Settings>): void {
+    void api.save_settings(values).then(() => android?.refreshWidget());
+  }
+
+  function saveSettings(values: Partial<Settings>): void {
+    settings = { ...settings, ...values };
+    storeSettings(values);
+  }
+
+  /** Save a change of preset and put its timer on the clock, ready to start. */
+  function selectPreset(values: Partial<Settings>): void {
+    saveSettings(values);
+    timer.select(timerConfig());
+  }
+
+  // Only work phases are logged, and not one-off timers: that is the time spent on a task.
   timer.on(async (e) => {
     if (e.phase !== "work") {
       if (e.type === "complete") playChime("work");
       return;
     }
     if (e.type === "start") {
+      if (!activePreset(settings).breaks) return;
       sessionId = await api.start_session(task || null, "work");
       android?.save(); // the state saved at the start had no session id yet
     } else if (sessionId !== null) {
@@ -156,10 +197,11 @@ async function boot(): Promise<void> {
   let rendered = "";
   /** Runs every frame, so it leaves the DOM alone unless something it shows has changed. */
   function renderTransport(): void {
-    const next = [timer.phase, timer.status, task].join("|");
+    const next = [timer.phase, timer.status, task, activePreset(settings).name].join("|");
     if (next === rendered) return;
     rendered = next;
-    playLabel.textContent = primaryActionLabel(timer.phase, timer.status);
+    playLabel.textContent = TOGGLE_LABEL[timer.status];
+    presetMenu.setLabel(timer.phase === "work" ? activePreset(settings).name : BREAK_NAME[timer.phase]);
     transport.dataset.phase = timer.phase;
     resetButton.disabled = timer.status === "idle";
     caption.textContent = task;
@@ -199,22 +241,26 @@ async function boot(): Promise<void> {
   // click, not pointerdown: revealing the bar mid-tap would let the same tap press a button in it.
   window.addEventListener("click", (e) => {
     const path = e.composedPath();
-    if ([transport, taskPanel.el, settingsPanel.el].some((el) => path.includes(el))) return;
+    if (presetMenu.isOpen && !path.includes(presetMenu.el)) {
+      presetMenu.close();
+      return;
+    }
+    if ([transport, ...panels.map((p) => p.el)].some((el) => path.includes(el))) return;
     showBar();
   });
   showBar(); // once at launch, so new users see what is there
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      taskPanel.close();
-      settingsPanel.close();
+      closeOverlays();
       return;
     }
-    if (taskPanel.isOpen || settingsPanel.isOpen) return;
+    if (overlays.some((o) => o.isOpen)) return;
     const actions: Record<string, () => void> = {
       " ": () => timer.toggle(),
       r: () => timer.reset(),
       n: () => timer.skip(),
+      p: () => presetMenu.openWith(settings),
       t: () => taskPanel.openWith(task),
       s: () => settingsPanel.openWith(settings),
       f: () => void api.toggle_fullscreen(),

@@ -16,6 +16,10 @@ final class TimerState {
         double workMinutes = 25, shortMinutes = 5, longMinutes = 15;
         int longEvery = 4;
         boolean autoStartBreaks = true, autoStartWork = false;
+        /** The selected preset; workMinutes is its length. */
+        String presetName = "Focus";
+        /** False for a one-off timer: when it ends it resets, with no break and no place in the cycle. */
+        boolean breaks = true;
     }
 
     interface Listener {
@@ -79,7 +83,7 @@ final class TimerState {
         String finished = phase;
         boolean onTime = now - endsAt <= GRACE_MS;
         listener.onEnd(finished, durationMs(finished), true, onTime ? now : endsAt);
-        if (WORK.equals(finished)) worksDone++;
+        if (WORK.equals(finished) && cfg.breaks) worksDone++;
         advance(true, onTime, now);
         return finished;
     }
@@ -95,6 +99,10 @@ final class TimerState {
 
     private void advance(boolean completed, boolean mayAutoStart, long now) {
         String next;
+        if (WORK.equals(phase) && !cfg.breaks) {
+            enter(WORK);
+            return;
+        }
         if (WORK.equals(phase)) {
             if (!completed) worksDone++;
             next = worksDone % Math.max(1, cfg.longEvery) == 0 ? LONG : SHORT;
@@ -103,10 +111,14 @@ final class TimerState {
             if (LONG.equals(phase)) worksDone = 0;
         }
         boolean auto = WORK.equals(next) ? cfg.autoStartWork : cfg.autoStartBreaks;
+        enter(next);
+        if (completed && mayAutoStart && auto) start(now);
+    }
+
+    private void enter(String next) {
         phase = next;
         status = IDLE;
         started = false;
         remainingMs = durationMs(next);
-        if (completed && mayAutoStart && auto) start(now);
     }
 }

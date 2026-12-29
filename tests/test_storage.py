@@ -13,6 +13,14 @@ def test_settings_merge_defaults_and_ignore_unknown(tmp_path):
     assert "bogus" not in got
 
 
+def test_presets_survive_a_restart(tmp_path):
+    presets = [*DEFAULT_SETTINGS["presets"], {"id": "tea", "name": "Tea", "minutes": 3, "breaks": False}]
+    Storage(tmp_path).save_settings({"presets": presets, "preset": "tea"})
+    got = Storage(tmp_path).get_settings()
+    assert got["presets"] == presets
+    assert got["preset"] == "tea"
+
+
 def test_sessions_aggregate_per_task(tmp_path):
     s = Storage(tmp_path)
     a = s.start_session("Write", "work")
