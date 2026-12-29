@@ -8,7 +8,7 @@ import { FlipClock } from "./flipclock";
 import { isNative } from "./local";
 import { Scene } from "./scene";
 import { chime } from "./sound";
-import { PomodoroTimer, primaryActionLabel } from "./timer";
+import { PHASE_NAME, PomodoroTimer, TOGGLE_LABEL } from "./timer";
 import { SettingsPanel, TaskPanel } from "./ui/panels";
 
 const CONTROLS_HIDE_MS = 3000;
@@ -63,7 +63,9 @@ async function boot(): Promise<void> {
   }
   const [playButton, resetButton] = transportButtons.map(makeButton);
   const playLabel = playButton.querySelector(".ctl-label")!;
-  transport.append(playButton, resetButton);
+  const phaseName = document.createElement("div");
+  phaseName.className = "phase-name";
+  transport.append(playButton, phaseName, resetButton);
   controls.append(...barButtons.map(makeButton));
 
   const taskPanel = new TaskPanel((t) => {
@@ -159,7 +161,8 @@ async function boot(): Promise<void> {
     const next = [timer.phase, timer.status, task].join("|");
     if (next === rendered) return;
     rendered = next;
-    playLabel.textContent = primaryActionLabel(timer.phase, timer.status);
+    playLabel.textContent = TOGGLE_LABEL[timer.status];
+    phaseName.textContent = PHASE_NAME[timer.phase];
     transport.dataset.phase = timer.phase;
     resetButton.disabled = timer.status === "idle";
     caption.textContent = task;

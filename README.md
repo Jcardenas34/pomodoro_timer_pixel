@@ -133,7 +133,7 @@ To use the exe:
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\platform-tools\adb.exe"   # installed by scripts/setup-android-sdk.sh
 & $adb devices                                              # the phone should be listed as "device"
-& $adb install -r "release\PixelPomodoro-v1.2.apk"          # -r keeps your settings and history
+& $adb install -r "release\PixelPomodoro-v1.3.apk"          # -r keeps your settings and history
 ```
 
 **On the phone:**

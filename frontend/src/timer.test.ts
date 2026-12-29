@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PomodoroTimer, primaryActionLabel, type TimerConfig, type TimerEvent } from "./timer";
+import { PomodoroTimer, TOGGLE_LABEL, type TimerConfig, type TimerEvent } from "./timer";
 
 const cfg: TimerConfig = {
   workMinutes: 25,
@@ -136,11 +136,13 @@ describe("PomodoroTimer", () => {
   });
 });
 
-describe("primaryActionLabel", () => {
-  it("says what a click will do, and to which phase", () => {
-    expect(primaryActionLabel("work", "idle")).toBe("Start focus");
-    expect(primaryActionLabel("work", "running")).toBe("Pause focus");
-    expect(primaryActionLabel("short", "paused")).toBe("Resume short break");
-    expect(primaryActionLabel("long", "idle")).toBe("Start long break");
+describe("TOGGLE_LABEL", () => {
+  it("says what toggle() will do next", () => {
+    const { timer } = setup();
+    expect(TOGGLE_LABEL[timer.status]).toBe("Start");
+    timer.toggle();
+    expect(TOGGLE_LABEL[timer.status]).toBe("Pause");
+    timer.toggle();
+    expect(TOGGLE_LABEL[timer.status]).toBe("Resume");
   });
 });
