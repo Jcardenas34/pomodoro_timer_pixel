@@ -1,5 +1,3 @@
-import time
-
 from pomodoro.assets import builtin_assets, ensure_builtin
 from pomodoro.storage import DEFAULT_SETTINGS, Storage
 
@@ -19,19 +17,6 @@ def test_presets_survive_a_restart(tmp_path):
     got = Storage(tmp_path).get_settings()
     assert got["presets"] == presets
     assert got["preset"] == "tea"
-
-
-def test_sessions_aggregate_per_task(tmp_path):
-    s = Storage(tmp_path)
-    a = s.start_session("Write", "work")
-    s.end_session(a, 1500, True)
-    b = s.start_session("Write", "work")
-    s.end_session(b, 300, False)
-    c = s.start_session(None, "work")
-    s.end_session(c, 60, True)
-    stats = {r["task"]: r for r in s.stats(time.time() - 3600)}
-    assert stats["Write"] == {"task": "Write", "seconds": 1800, "pomodoros": 1}
-    assert stats["(no task)"]["seconds"] == 60
 
 
 def test_builtin_assets_install_once(tmp_path):

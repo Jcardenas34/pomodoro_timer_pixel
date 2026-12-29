@@ -1,10 +1,11 @@
 /**
- * Typed access to the Python API (window.pywebview.api). On Android, and in a
- * plain browser (npm run dev from WSL, screenshots), LocalBackend (local.ts)
- * stands in, storing data on the device and loading bundled public/demo art.
+ * Typed access to the Python API (window.pywebview.api). NativeBackend
+ * (native.ts) stands in on Android, and LocalBackend (local.ts) in a plain browser
+ * (npm run dev from WSL, screenshots). Both load the bundled public/demo art.
  */
 
 import { isNative, LocalBackend } from "./local";
+import { NativeBackend } from "./native";
 import type { Backup, Session, SessionInput, Task, TaskInput } from "./core/types";
 import type { Preset } from "./presets";
 
@@ -118,7 +119,7 @@ declare global {
 /** Resolve the Python API once pywebview has injected it, or fall back to the in-page backend. */
 export function connect(timeoutMs = 1500): Promise<Backend> {
   return new Promise((resolve) => {
-    if (isNative()) return resolve(new LocalBackend()); // Android: no Python host
+    if (isNative()) return resolve(new NativeBackend()); // Android: no Python host
     if (window.pywebview?.api) return resolve(window.pywebview.api);
     const timer = setTimeout(() => resolve(new LocalBackend()), timeoutMs);
     window.addEventListener("pywebviewready", () => {
