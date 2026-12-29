@@ -1,0 +1,244 @@
+[
+ {
+  "text": "Fix resume !high fri 2p #jobs",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Fix resume",
+   "project": "jobs",
+   "priority": 1,
+   "due": "2027-01-01",
+   "estimate": 2
+  }
+ },
+ {
+  "text": "Buy milk",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Buy milk",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "  Buy   milk  ",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Buy milk",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "#home Buy milk !low",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Buy milk",
+   "project": "home",
+   "priority": -1,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "Read the Sun article",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Read the Sun article",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "Call mom sunday",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Call mom",
+   "project": null,
+   "priority": 0,
+   "due": "2027-01-03",
+   "estimate": null
+  }
+ },
+ {
+  "text": "Standup Wed",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Standup",
+   "project": null,
+   "priority": 0,
+   "due": "2026-12-30",
+   "estimate": null
+  }
+ },
+ {
+  "text": "Pay rent tomorrow",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Pay rent",
+   "project": null,
+   "priority": 0,
+   "due": "2026-12-31",
+   "estimate": null
+  }
+ },
+ {
+  "text": "Pay rent 2027-02-28",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Pay rent",
+   "project": null,
+   "priority": 0,
+   "due": "2027-02-28",
+   "estimate": null
+  }
+ },
+ {
+  "text": "Pay rent 2027-02-30",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Pay rent 2027-02-30",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "Plan today tomorrow",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Plan today",
+   "project": null,
+   "priority": 0,
+   "due": "2026-12-31",
+   "estimate": null
+  }
+ },
+ {
+  "text": "Call dentist 2pm",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Call dentist 2pm",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "Write 21p",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Write 21p",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "Write 20p",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Write",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": 20
+  }
+ },
+ {
+  "text": "Write 0p",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Write 0p",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "2p tea order",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "2p tea order",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "today",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "today",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "#jobs !high",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "#jobs !high",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "Email a #one b #two",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Email a b",
+   "project": "two",
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "Issue # 12 ##x",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Issue # 12 ##x",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ },
+ {
+  "text": "Répondre à Zoé TOMORROW #été",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "Répondre à Zoé",
+   "project": "été",
+   "priority": 0,
+   "due": "2026-12-31",
+   "estimate": null
+  }
+ },
+ {
+  "text": "",
+  "today": "2026-12-30",
+  "expected": {
+   "name": "",
+   "project": null,
+   "priority": 0,
+   "due": null,
+   "estimate": null
+  }
+ }
+]

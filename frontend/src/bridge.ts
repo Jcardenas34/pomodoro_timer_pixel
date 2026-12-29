@@ -5,6 +5,7 @@
  */
 
 import { isNative, LocalBackend } from "./local";
+import type { Backup, Session, SessionInput, Task, TaskInput } from "./core/types";
 import type { Preset } from "./presets";
 
 export interface Settings {
@@ -26,6 +27,10 @@ export interface Settings {
   sprite: string;
   /** Show the sprite's mustache; off swaps in its clean-shaven sheet. */
   mustache: boolean;
+  /** Android: a morning notification asking what is on the user's mind. */
+  reminderOn: boolean;
+  /** "HH:MM", 24-hour local time. */
+  reminderTime: string;
 }
 
 export type BackgroundEffect = "petals" | "jacaranda" | "leaves" | "snow" | "mist" | "fireflies" | "rain" | "lights";
@@ -72,18 +77,34 @@ export interface AppState {
   assets: Asset[];
 }
 
-export interface StatRow {
-  task: string;
-  seconds: number;
-  pomodoros: number;
-}
-
+/** Everything the page asks of its host. Methods that change data resolve once it is on disk. */
 export interface Backend {
   get_state(): Promise<AppState>;
   save_settings(values: Partial<Settings>): Promise<Settings>;
-  start_session(task: string | null, phase: string): Promise<number>;
+
+  /** All tasks, done ones included. */
+  list_tasks(): Promise<Task[]>;
+  save_task(task: TaskInput): Promise<Task>;
+  /** The task's sessions stay in the history, without a task. */
+  delete_task(id: number): Promise<void>;
+
+  start_session(taskId: number | null): Promise<number>;
   end_session(id: number, seconds: number, completed: boolean): Promise<void>;
-  get_stats(days: number): Promise<StatRow[]>;
+  /** Finished sessions that started in [since, until), oldest first. */
+  list_sessions(since: number, until: number): Promise<Session[]>;
+  save_session(session: SessionInput): Promise<Session>;
+  delete_session(id: number): Promise<void>;
+
+  export_backup(): Promise<Backup>;
+  /** Replaces all settings, tasks and sessions, or rejects and changes nothing. */
+  import_backup(backup: Backup): Promise<void>;
+  /** Let the user save a text file where they choose; false if they cancelled. */
+  save_file(name: string, mime: string, text: string): Promise<boolean>;
+
+  /** Add a line to the on-device error log. */
+  log_error(message: string): Promise<void>;
+  get_log(): Promise<string>;
+
   toggle_fullscreen(): Promise<void>;
   quit(): Promise<void>;
 }

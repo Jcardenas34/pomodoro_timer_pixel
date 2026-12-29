@@ -1,0 +1,478 @@
+[
+ {
+  "name": "nothing to do",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [],
+  "expected": null
+ },
+ {
+  "name": "done and snoozed tasks are left out",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": 1798631995,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": 1798632060,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": null
+ },
+ {
+  "name": "a snooze that has ended counts again",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": 1798632000,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 1,
+   "reason": "Next on your list"
+  }
+ },
+ {
+  "name": "overdue beats due today",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": "2026-12-30",
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": "2026-12-29",
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 2,
+   "reason": "Overdue"
+  }
+ },
+ {
+  "name": "due today beats high priority",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 1,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": "2026-12-30",
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 2,
+   "reason": "Due today"
+  }
+ },
+ {
+  "name": "due tomorrow and it fits",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": 30,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 1,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": "2026-12-31",
+    "estimate": 1,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 2,
+   "reason": "Due tomorrow, fits your 30 minutes"
+  }
+ },
+ {
+  "name": "too long for the time available",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": 30,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": "2026-12-31",
+    "estimate": 4,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 1,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 2,
+   "reason": "High priority"
+  }
+ },
+ {
+  "name": "time already spent shrinks the estimate",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": 30,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": 3,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 3000
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 1,
+   "reason": "Already started, fits your 30 minutes"
+  }
+ },
+ {
+  "name": "due within the week",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": "2027-01-02",
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 2,
+   "reason": "Due in 3 days"
+  }
+ },
+ {
+  "name": "far-off due dates don't count",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798286400,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": "2027-03-01",
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 1,
+   "reason": "Waiting 4 days"
+  }
+ },
+ {
+  "name": "waiting is capped",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1772712000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 1,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 2,
+   "reason": "High priority"
+  }
+ },
+ {
+  "name": "low priority sinks",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": -1,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1797768000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 2,
+   "reason": "Next on your list"
+  }
+ },
+ {
+  "name": "ties go to the oldest, then the lowest id",
+  "context": {
+   "today": "2026-12-30",
+   "now": 1798632000,
+   "availableMinutes": null,
+   "focusMinutes": 25
+  },
+  "tasks": [
+   {
+    "id": 3,
+    "name": "Task 3",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798631950,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 2,
+    "name": "Task 2",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798631950,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   },
+   {
+    "id": 1,
+    "name": "Task 1",
+    "project": null,
+    "priority": 0,
+    "due": null,
+    "estimate": null,
+    "createdAt": 1798632000,
+    "doneAt": null,
+    "snoozedUntil": null,
+    "spentSeconds": 0
+   }
+  ],
+  "expected": {
+   "id": 2,
+   "reason": "Next on your list"
+  }
+ }
+]
