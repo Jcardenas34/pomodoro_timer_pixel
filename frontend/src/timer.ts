@@ -15,6 +15,14 @@ export type TimerEvent =
   | { type: "complete"; phase: Phase; elapsedMs: number }
   | { type: "abort"; phase: Phase; elapsedMs: number };
 
+const PHASE_NAME: Record<Phase, string> = { work: "focus", short: "short break", long: "long break" };
+const PRIMARY_VERB: Record<Status, string> = { idle: "Start", running: "Pause", paused: "Resume" };
+
+/** Text for the button that toggles the timer. It names the phase, which is shown nowhere else. */
+export function primaryActionLabel(phase: Phase, status: Status): string {
+  return `${PRIMARY_VERB[status]} ${PHASE_NAME[phase]}`;
+}
+
 /** Everything needed to carry on elsewhere: after a restart, or in the Android widget. */
 export interface TimerSnapshot {
   phase: Phase;

@@ -8,10 +8,9 @@ import { FlipClock } from "./flipclock";
 import { isNative } from "./local";
 import { Scene } from "./scene";
 import { chime } from "./sound";
-import { PomodoroTimer, type Phase } from "./timer";
+import { PomodoroTimer, primaryActionLabel } from "./timer";
 import { SettingsPanel, TaskPanel } from "./ui/panels";
 
-const PHASE_LABEL: Record<Phase, string> = { work: "FOCUS", short: "SHORT BREAK", long: "LONG BREAK" };
 const CONTROLS_HIDE_MS = 3000;
 
 async function boot(): Promise<void> {
@@ -29,24 +28,29 @@ async function boot(): Promise<void> {
   const clock = new FlipClock();
   const center = document.createElement("div");
   center.className = "center";
-  const label = document.createElement("div");
-  label.className = "label";
-  center.append(clock.el, label);
+  // Start/pause and reset are always on screen; everything else lives in the auto-hiding bar.
+  const transport = document.createElement("div");
+  transport.className = "transport";
+  const caption = document.createElement("div");
+  caption.className = "task-caption";
+  center.append(clock.el, transport, caption);
 
   const controls = document.createElement("div");
   controls.className = "controls";
-  const buttons: [string, string, string, () => void][] = [
+  type ButtonSpec = [id: string, title: string, key: string, action: () => void];
+  const transportButtons: ButtonSpec[] = [
     ["play", "Start / pause", "Space", () => timer.toggle()],
     ["reset", "Reset", "R", () => timer.reset()],
+  ];
+  const barButtons: ButtonSpec[] = [
     ["skip", "Skip phase", "N", () => timer.skip()],
     ["task", "Set task", "T", () => taskPanel.openWith(task)],
     ["settings", "Settings", "S", () => settingsPanel.openWith(settings)],
     ["full", "Full screen", "F", () => void api.toggle_fullscreen()],
   ];
   // Android is always immersive full screen, so there is nothing to toggle.
-  if (isNative()) buttons.pop();
-  const buttonEls: Record<string, HTMLButtonElement> = {};
-  for (const [id, title, key, action] of buttons) {
+  if (isNative()) barButtons.pop();
+  function makeButton([id, title, key, action]: ButtonSpec): HTMLButtonElement {
     const b = document.createElement("button");
     b.className = `ctl ctl-${id}`;
     b.title = `${title} (${key})`;
@@ -55,13 +59,16 @@ async function boot(): Promise<void> {
       action();
       b.blur();
     });
-    controls.append(b);
-    buttonEls[id] = b;
+    return b;
   }
+  const [playButton, resetButton] = transportButtons.map(makeButton);
+  const playLabel = playButton.querySelector(".ctl-label")!;
+  transport.append(playButton, resetButton);
+  controls.append(...barButtons.map(makeButton));
 
   const taskPanel = new TaskPanel((t) => {
     task = t;
-    renderLabel();
+    renderTransport();
     android?.save();
   });
   const backgrounds = state.assets.filter((a) => a.kind === "background") as Asset<BackgroundMeta>[];
@@ -146,12 +153,17 @@ async function boot(): Promise<void> {
     if (e.type === "complete") playChime("break");
   });
 
-  function renderLabel(): void {
-    const phase = PHASE_LABEL[timer.phase];
-    const status = timer.status === "paused" ? " · PAUSED" : timer.status === "idle" ? " · READY" : "";
-    label.textContent = task ? `${phase}${status} — ${task}` : `${phase}${status}`;
-    label.dataset.phase = timer.phase;
-    buttonEls.play.querySelector(".ctl-label")!.textContent = timer.status === "running" ? "Pause" : "Start";
+  let rendered = "";
+  /** Runs every frame, so it leaves the DOM alone unless something it shows has changed. */
+  function renderTransport(): void {
+    const next = [timer.phase, timer.status, task].join("|");
+    if (next === rendered) return;
+    rendered = next;
+    playLabel.textContent = primaryActionLabel(timer.phase, timer.status);
+    transport.dataset.phase = timer.phase;
+    resetButton.disabled = timer.status === "idle";
+    caption.textContent = task;
+    caption.hidden = !task;
   }
 
   function applySettings(): void {
@@ -170,14 +182,27 @@ async function boot(): Promise<void> {
 
   // --- input -----------------------------------------------------------
   let hideTimer = 0;
-  function showControls(): void {
+  /** Show the cursor, and keep the bar up if it is already open. */
+  function wake(): void {
     frame.classList.remove("idle");
     clearTimeout(hideTimer);
-    hideTimer = window.setTimeout(() => frame.classList.add("idle"), CONTROLS_HIDE_MS);
+    hideTimer = window.setTimeout(() => {
+      frame.classList.add("idle");
+      frame.classList.remove("bar-open");
+    }, CONTROLS_HIDE_MS);
   }
-  window.addEventListener("mousemove", showControls);
-  window.addEventListener("pointerdown", showControls); // touch screens never send mousemove
-  showControls();
+  function showBar(): void {
+    frame.classList.add("bar-open");
+    wake();
+  }
+  window.addEventListener("mousemove", wake);
+  // click, not pointerdown: revealing the bar mid-tap would let the same tap press a button in it.
+  window.addEventListener("click", (e) => {
+    const path = e.composedPath();
+    if ([transport, taskPanel.el, settingsPanel.el].some((el) => path.includes(el))) return;
+    showBar();
+  });
+  showBar(); // once at launch, so new users see what is there
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -213,7 +238,7 @@ async function boot(): Promise<void> {
     last = now;
     if (!android || android.mayTick) timer.tick();
     clock.show(timer.remainingMs());
-    renderLabel();
+    renderTransport();
     while (dt > 0) {
       const step = Math.min(SIM_STEP_S, dt);
       scene.update(step);

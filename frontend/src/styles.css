@@ -38,7 +38,9 @@ body {
   overflow: hidden;
 }
 
-#frame.idle {
+/* .ctl too: the mouse usually rests on Start after clicking it. */
+#frame.idle,
+#frame.idle .ctl {
   cursor: none;
 }
 
@@ -204,23 +206,61 @@ body {
   box-shadow: 0 0 0 max(2px, var(--card-w) * 0.02) #1b1b1d;
 }
 
-.label {
+/* --- start / reset ---------------------------------------------------- */
+.transport {
+  display: flex;
+  gap: 20px; /* wide enough that Reset isn't hit by accident */
+}
+
+.transport .ctl {
+  font-size: clamp(10px, 1.1vw, 24px);
+  padding: 0.9em 1.2em;
+  pointer-events: auto; /* .center lets clicks through to the scene */
+}
+
+/* As wide as the longest text, "Resume short break" (the font is 1em per character),
+   so Reset never moves. */
+.ctl-play .ctl-label {
+  min-width: 18.5em; /* the extra half covers glyph-width rounding */
+  text-align: center;
+}
+
+.transport .ctl-play {
+  color: #1a1c2c;
+  background: var(--ui-accent);
+}
+
+.transport .ctl-play:hover {
+  color: #1a1c2c;
+  background: #ffc04d;
+}
+
+.transport[data-phase="short"] .ctl,
+.transport[data-phase="long"] .ctl {
+  border-color: #38b764;
+}
+
+.transport .ctl:disabled {
+  color: #9a9fb5;
+  background: #1a2140;
+  border-color: #6b708a;
+  box-shadow: none;
+  transform: none;
+  cursor: default;
+}
+
+/* Plain text, no box: it must not look like something to click. */
+.task-caption {
   font-family: var(--pixel-font);
-  font-size: clamp(10px, 1.25vw, 28px);
+  font-size: clamp(9px, 1vw, 22px);
+  line-height: 1.5;
   color: var(--ui-fg);
-  background: rgba(10, 12, 28, 0.72);
-  padding: 0.8em 1.4em;
-  border: 3px solid var(--ui-fg);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
+  text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
   max-width: 70vw;
+  padding: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.label[data-phase="short"],
-.label[data-phase="long"] {
-  border-color: #38b764;
 }
 
 /* --- controls --------------------------------------------------------- */
@@ -236,12 +276,14 @@ body {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  opacity: 0;
+  pointer-events: none;
   transition: opacity 0.4s;
 }
 
-#frame.idle .controls {
-  opacity: 0;
-  pointer-events: none;
+#frame.bar-open .controls {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .ctl {
@@ -432,6 +474,13 @@ body {
   outline: 2px solid var(--ui-accent);
 }
 
+/* Short screens (landscape phones): lift the clock so the task name clears the control bar. */
+@media (max-height: 420px) {
+  .center {
+    padding-bottom: 28px;
+  }
+}
+
 /* --- phones / touch (Android build) ----------------------------------- */
 @media (pointer: coarse) {
   /* Keep controls clear of the camera cutout and gesture bar. */
@@ -452,8 +501,8 @@ body {
     display: none;
   }
 
-  .label {
-    font-size: clamp(9px, 1.6vw, 20px);
+  .transport .ctl {
+    font-size: clamp(10px, 1.3vw, 20px);
   }
 
   /* A landscape phone is ~400px tall: let tall panels scroll instead of clipping. */

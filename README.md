@@ -32,7 +32,7 @@ Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a l
 - **Android home screen widget.** Start, pause and skip without opening the app.
 - **Task label + session log.** Name what you're working on; every focus block is saved to SQLite (desktop) or on-device storage (Android).
 - **Configurable cycle.** Work, short and long break lengths, long-break interval, auto-start, chime on/off.
-- **Built for a second monitor.** Full screen on the screen you choose, and the controls hide after 3 seconds.
+- **Built for a second monitor.** Full screen on the screen you choose, Start/Pause and Reset stay on screen, and the rest of the controls hide after 3 seconds.
 
 ## Gallery
 
@@ -44,7 +44,7 @@ Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a l
 | ![Uppsala](docs/screenshots/scene-uppsala.png) **Uppsala** · winter twilight · snow | ![Stockholm](docs/screenshots/scene-stockholm.png) **Stockholm** · pink twilight · snow |
 | ![Arlington](docs/screenshots/scene-arlington.png) **Arlington** · Texas sunset · fireflies | ![Mexico City](docs/screenshots/scene-cdmx.png) **Mexico City** · hazy afternoon · jacaranda |
 | ![Los Angeles at Christmas](docs/screenshots/scene-la-christmas.png) **Los Angeles · Christmas** · golden hour · twinkling lights | |
-| ![Settings panel with background and sprite pickers](docs/screenshots/settings.png) **Settings**: scene, sprite, frame, durations | ![Control bar shown on mouse move](docs/screenshots/controls.png) **Controls** appear on mouse move or tap |
+| ![Settings panel with background and sprite pickers](docs/screenshots/settings.png) **Settings**: scene, sprite, frame, durations | ![Control bar shown after a click](docs/screenshots/controls.png) **Controls** appear on a click or tap |
 
 ## Quick start
 
@@ -138,7 +138,7 @@ $adb = "$env:LOCALAPPDATA\Android\platform-tools\adb.exe"   # installed by scrip
 
 **On the phone:**
 - The app is landscape and immersive full screen.
-- Tap anywhere to show the controls: Start/Pause, Reset, Skip phase, Set task, Settings.
+- Start/Pause and Reset are always under the clock. Tap anywhere else to show the rest: Skip phase, Set task, Settings.
 - Back closes a panel. When no panel is open, Back minimizes the app.
 - The screen stays on while the timer runs.
 - If you lock the phone or switch apps mid-phase, a notification plays the same 8-bit chime at the deadline. Allow notifications when asked on first launch. If the phone is on silent, the chime stays silent.
@@ -196,7 +196,7 @@ Without pywebview, the frontend falls back to an in-page backend (`src/local.ts`
 | F | toggle full screen |
 | Esc | close a panel |
 
-Move the mouse to show the control bar. It hides again after 3 seconds.
+Start/Pause and Reset are always under the clock. Click anywhere else to show the control bar (skip, task, settings, full screen). It hides again after 3 seconds.
 
 ## Scenes and sprites
 

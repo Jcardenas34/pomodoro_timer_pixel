@@ -108,7 +108,7 @@ try {
 
   // Controls visible.
   await pickBackground(page, "fuji");
-  await page.mouse.move(640, 400);
+  await page.mouse.click(640, 60); // empty sky
   await sleep(300);
   await page.screenshot({ path: join(OUT, "controls.png") });
   await desktop.close();

@@ -20,8 +20,15 @@ class Panel {
     this.body = el("div", "panel-body");
     box.append(this.body);
     this.el.append(box);
+    // Close on click, not pointerdown: the panel must still be there when the tap ends, or the tap
+    // lands on the timer buttons underneath. The press has to start on the backdrop too, so
+    // dragging a text selection out of the input doesn't close the panel.
+    let pressedBackdrop = false;
     this.el.addEventListener("pointerdown", (e) => {
-      if (e.target === this.el) this.close();
+      pressedBackdrop = e.target === this.el;
+    });
+    this.el.addEventListener("click", (e) => {
+      if (e.target === this.el && pressedBackdrop) this.close();
     });
   }
 
