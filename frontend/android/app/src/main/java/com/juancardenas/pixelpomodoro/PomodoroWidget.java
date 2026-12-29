@@ -12,7 +12,6 @@ import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.util.Log;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -26,9 +25,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-/** Home screen widget: the chosen scene and sprite, the countdown, Start/Pause and Skip. */
+/** Home screen widget: the chosen scene and sprite, the countdown or next task, Start/Pause, Skip and add a task. */
 public class PomodoroWidget extends AppWidgetProvider {
-    private static final String TAG = "PixelPomodoro";
     private static final int SCENE_W = 320, SCENE_H = 180, SCALE = 3;
     /** Height in dp that widget_pomodoro.xml needs; anything shorter gets the one-row layout. */
     private static final int FULL_HEIGHT = 104;
@@ -56,7 +54,7 @@ public class PomodoroWidget extends AppWidgetProvider {
             Bitmap[] art = loadArt(context);
             for (int id : ids) manager.updateAppWidget(id, views(context, timer, art, manager.getAppWidgetOptions(id)));
         } catch (JSONException e) {
-            Log.e(TAG, "could not draw the widget", e);
+            AppLog.error(context, "could not draw the widget", e);
         }
     }
 
@@ -83,20 +81,23 @@ public class PomodoroWidget extends AppWidgetProvider {
                 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
                 : String.format(Locale.US, "%02d:%02d", s / 60, s % 60));
         }
-        v.setTextViewText(R.id.widget_label, compact ? phaseName(context, timer) : label(context, timer));
+        String offer = timer.optString("suggestedName", "");
+        v.setTextViewText(R.id.widget_label, !offer.isEmpty() ? (compact ? offer : "NEXT: " + offer)
+            : compact ? phaseName(context, timer) : label(context, timer));
         v.setTextViewText(R.id.widget_toggle, context.getString(running ? R.string.widget_pause : R.string.widget_start));
 
         Bitmap scene = compose(art, options);
         if (scene != null) v.setImageViewBitmap(R.id.widget_scene, scene);
 
         v.setOnClickPendingIntent(android.R.id.background, TimerController.openApp(context));
-        v.setOnClickPendingIntent(R.id.widget_toggle, button(context, TimerReceiver.TOGGLE));
-        v.setOnClickPendingIntent(R.id.widget_skip, button(context, TimerReceiver.SKIP));
+        v.setOnClickPendingIntent(R.id.widget_toggle, button(context, TimerReceiver.TOGGLE, timer.optLong("suggestedId", -1)));
+        v.setOnClickPendingIntent(R.id.widget_skip, button(context, TimerReceiver.SKIP, -1));
+        v.setOnClickPendingIntent(R.id.widget_add, CaptureActivity.open(context));
         return v;
     }
 
-    private static PendingIntent button(Context context, String action) {
-        return PendingIntent.getBroadcast(context, 0, new Intent(context, TimerReceiver.class).setAction(action),
+    private static PendingIntent button(Context context, String action, long taskId) {
+        return PendingIntent.getBroadcast(context, 0, new Intent(context, TimerReceiver.class).setAction(action).putExtra("taskId", taskId),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -142,7 +143,7 @@ public class PomodoroWidget extends AppWidgetProvider {
                 art[1] = Bitmap.createBitmap(image(context, person), meta.getJSONObject("idle").getInt("down") * w, 0, w, h);
             }
         } catch (IOException | JSONException | RuntimeException e) {
-            Log.w(TAG, "widget art unavailable", e); // the widget still works on its plain background
+            AppLog.error(context, "widget art unavailable", e); // the widget still works on its plain background
         }
         return art;
     }

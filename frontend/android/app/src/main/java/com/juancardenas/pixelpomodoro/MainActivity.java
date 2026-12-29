@@ -13,12 +13,14 @@ import com.getcapacitor.BridgeActivity;
 /**
  * Immersive full screen, the phone equivalent of the desktop app's full-screen mode:
  * status and navigation bars stay hidden (swipe from an edge to peek at them) and the
- * scene draws under the camera cutout.
+ * scene draws under the camera cutout. Capacitor's SystemBars plugin shrinks the page by the
+ * height of the keyboard, which needs adjustResize in the manifest.
  */
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TimerPlugin.class); // must come before super.onCreate
+        registerPlugin(StorePlugin.class);
         super.onCreate(savedInstanceState);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

@@ -110,6 +110,20 @@
                 android:textColor="#F4F4F4"
                 android:textSize="13dp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_add"
+                android:layout_width="40dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/widget_button"
+                android:contentDescription="@string/widget_add_description"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="@string/widget_add"
+                android:textColor="#FFA300"
+                android:textSize="18dp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

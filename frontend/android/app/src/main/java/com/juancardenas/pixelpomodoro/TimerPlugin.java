@@ -54,10 +54,11 @@ public class TimerPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Settings changed: redraw the widget (scene, sprite). */
+    /** Settings or tasks changed in the page (so no tasksChanged event, which would loop): redraw the widget and move the reminder. */
     @PluginMethod
     public void refresh(PluginCall call) {
         PomodoroWidget.update(getContext());
+        Reminder.schedule(getContext());
         call.resolve();
     }
 }

@@ -9,4 +9,25 @@
     <string name="widget_pause">Pause</string>
     <string name="widget_skip">Skip</string>
     <string name="widget_placeholder" translatable="false">25:00</string>
+    <string name="widget_add" translatable="false">+</string>
+    <string name="widget_add_description">Add a task</string>
+    <string name="capture_shortcut">Add task</string>
+    <string name="capture_title">Add a task</string>
+    <string name="capture_hint">What\'s on your mind?</string>
+    <string name="capture_syntax">Optional: !high or !low, #project, and at the end a day (fri, tomorrow) and focus sessions (2p)</string>
+    <string name="capture_add">Add</string>
+    <string name="capture_cancel">Cancel</string>
+    <string name="capture_added">Task added</string>
+    <string name="capture_failed">Couldn\'t save the task. Please try again.</string>
+    <string name="capture_high">high priority</string>
+    <string name="capture_low">low priority</string>
+    <string name="capture_due">due %1$s</string>
+    <plurals name="capture_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <string name="reminder_channel">Morning reminder</string>
+    <string name="reminder_title">What\'s on your mind today?</string>
+    <string name="reminder_empty">Tap to add a task.</string>
+    <string name="reminder_next">Tap to add a task. Next up: %1$s (%2$s)</string>
 </resources>

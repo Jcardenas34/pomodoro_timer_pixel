@@ -5,10 +5,11 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-import android.util.Log;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.util.List;
 
 /**
  * Everything that changes the timer outside the web page goes through here: apply the
@@ -18,31 +19,33 @@ import org.json.JSONObject;
  * counts native changes, so a late save from the page can't overwrite a widget tap.
  */
 final class TimerController {
-    private static final String TAG = "PixelPomodoro";
-
     /** True between the activity's onResume and onPause. */
     static volatile boolean appVisible = false;
 
     private final Context context;
     private final TimerStore store;
+    private final PomodoroDb db;
     private final TimerState.Config config;
     private final TimerState state;
     private long rev;
     private Long sessionId;
+    private Long taskId;
+    /** Name of that task, for display. */
     private String task;
 
     private TimerController(Context context) {
         this.context = context.getApplicationContext();
         store = new TimerStore(this.context);
+        db = PomodoroDb.get(this.context);
         config = store.config();
         state = new TimerState(config, new TimerState.Listener() {
             @Override
             public void onStart(String phase, long now) {
                 if (!TimerState.WORK.equals(phase) || !config.breaks) return; // only work is logged, as in main.ts
                 try {
-                    sessionId = store.startSession(task, phase, now);
-                } catch (JSONException e) {
-                    Log.w(TAG, "could not log session start", e);
+                    sessionId = db.startSession(taskId, now);
+                } catch (RuntimeException e) { // the timer still works
+                    AppLog.error(TimerController.this.context, "could not log session start", e);
                 }
             }
 
@@ -50,9 +53,10 @@ final class TimerController {
             public void onEnd(String phase, long elapsedMs, boolean completed, long endedAt) {
                 if (sessionId == null) return;
                 try {
-                    store.endSession(sessionId, elapsedMs, completed, endedAt);
-                } catch (JSONException e) {
-                    Log.w(TAG, "could not log session end", e);
+                    db.endSession(sessionId, elapsedMs / 1000.0, completed, endedAt);
+                    StorePlugin.tasksChanged(); // time spent
+                } catch (RuntimeException e) {
+                    AppLog.error(TimerController.this.context, "could not log session end", e);
                 }
                 sessionId = null;
             }
@@ -68,20 +72,72 @@ final class TimerController {
         state.endsAt = s.optLong("endsAt", 0);
         state.remainingMs = s.optLong("remainingMs", state.durationMs(state.phase));
         state.refreshDuration();
+        findTask(s);
+    }
+
+    /** Read the timer's task, which may have been renamed, finished or deleted since. */
+    private void findTask(JSONObject saved) {
+        // A timer saved by version 1 has only the name.
+        taskId = saved.has("taskId") ? (saved.isNull("taskId") ? null : (Long) saved.optLong("taskId"))
+            : task.isEmpty() ? null : db.openTaskNamed(task);
+        try {
+            JSONObject t = taskId == null ? null : db.getTask(taskId);
+            if (t != null && !state.started && !t.isNull("doneAt")) t = null;
+            taskId = t == null ? null : taskId;
+            task = t == null ? "" : t.getString("name");
+        } catch (JSONException e) {
+            AppLog.error(context, "could not read the timer's task", e);
+        }
+    }
+
+    /** What the widget offers to start: only when a focus session is up next and no task is set. */
+    private Suggest suggestion() {
+        if (state.started || taskId != null || !config.breaks || !TimerState.WORK.equals(state.phase)) return null;
+        return suggest(context, config.workMinutes);
+    }
+
+    /** The task to do next; availableMinutes may be null. */
+    static Suggest suggest(Context context, Double availableMinutes) {
+        return Suggest.pick(PomodoroDb.get(context).openTasks(), suggestContext(context, availableMinutes));
+    }
+
+    private static Suggest.Context suggestContext(Context context, Double availableMinutes) {
+        long now = Clock.now();
+        Suggest.Context c = new Suggest.Context();
+        c.today = Days.of(now);
+        c.now = now / 1000.0;
+        c.availableMinutes = availableMinutes;
+        c.focusMinutes = new TimerStore(context).focusMinutes();
+        return c;
     }
 
     // --- entry points --------------------------------------------------------
 
-    static synchronized void toggle(Context context) {
+    /** offeredTask: the suggestion shown next to the button that was tapped, or -1. */
+    static synchronized void toggle(Context context, long offeredTask) {
         TimerController c = new TimerController(context);
         // A tap after the deadline finishes that phase; it shouldn't also start or pause the next one.
-        if (!c.completeIfDue()) c.state.toggle(System.currentTimeMillis());
+        if (!c.completeIfDue()) {
+            if (offeredTask > 0) c.takeOffer(offeredTask);
+            c.state.toggle(Clock.now());
+        }
         c.commit();
+    }
+
+    /** Start the task the widget showed, even if a different one would be suggested by now. */
+    private void takeOffer(long id) {
+        if (suggestion() == null) return; // no longer up for a suggestion
+        List<Suggest.Task> open = db.openTasks();
+        for (Suggest.Task t : open) {
+            if (t.id != id) continue;
+            taskId = id;
+            task = t.name;
+        }
     }
 
     static synchronized void skip(Context context) {
         TimerController c = new TimerController(context);
-        if (!c.completeIfDue()) c.state.skip(System.currentTimeMillis());
+        if (!c.completeIfDue()) c.state.skip(Clock.now());
         c.commit();
     }
 
@@ -123,15 +179,27 @@ final class TimerController {
         PomodoroWidget.update(c.context);
     }
 
-    /** Current state for drawing the widget; changes nothing. */
+    /** Current state for drawing the widget, with any suggestedId and suggestedName; changes nothing. */
     static synchronized JSONObject peek(Context context) throws JSONException {
-        return new TimerController(context).snapshot();
+        TimerController c = new TimerController(context);
+        JSONObject s = c.snapshot();
+        Suggest next = c.suggestion();
+        if (next != null) s.put("suggestedId", next.task.id).put("suggestedName", next.task.name);
+        return s;
+    }
+
+    /** Restore a backup, and tell everyone that the timer is idle now. */
+    static synchronized void importBackup(Context context, JSONObject backup) throws JSONException {
+        PomodoroDb.get(context).importBackup(backup);
+        PhaseNotifier.clear(context);
+        Reminder.schedule(context);
+        new TimerController(context).commit();
     }
 
     // --- internals -----------------------------------------------------------
 
     private boolean completeIfDue() {
-        String finished = state.completeIfDue(System.currentTimeMillis());
+        String finished = state.completeIfDue(Clock.now());
         if (finished == null) return false;
         PhaseNotifier.show(context, finished, config, store.settings().optBoolean("sound", true));
         return true;
@@ -145,8 +213,9 @@ final class TimerController {
             .put("worksDone", state.worksDone)
             .put("started", state.started)
             .put("endsAt", state.endsAt)
-            .put("remainingMs", state.remaining(System.currentTimeMillis()))
+            .put("remainingMs", state.remaining(Clock.now()))
             .put("sessionId", sessionId == null ? JSONObject.NULL : sessionId)
+            .put("taskId", taskId == null ? JSONObject.NULL : taskId)
             .put("task", task);
     }
 
@@ -159,7 +228,7 @@ final class TimerController {
             PomodoroWidget.update(context);
             TimerPlugin.timerChanged(s);
         } catch (JSONException e) {
-            Log.e(TAG, "could not save the timer", e);
+            AppLog.error(context, "could not save the timer", e);
         }
     }
 
