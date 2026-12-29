@@ -1,6 +1,6 @@
 # Pixel Pomodoro
 
-**An 8-bit pomodoro timer for your second monitor, and now your phone.**
+**An 8-bit pomodoro timer that remembers your tasks, picks the next one, and shows where your time went.**
 
 A split-flap countdown like an old railway board sits over a hand-coded pixel-art city. A little pixel person walks around, and the weather falls around him. Eleven scenes, from Mt Fuji to Mexico City.
 
@@ -15,7 +15,7 @@ A split-flap countdown like an old railway board sits over a hand-coded pixel-ar
 
 ## 📱 Also on your phone
 
-Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a landscape, full-screen app. Your settings and session history stay on the device, and a notification plays the 8-bit chime when a phase ends, even if the phone is locked.
+Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a full-screen app. Your tasks, settings and history stay on the device, and a notification plays the 8-bit chime when a phase ends, even if the phone is locked.
 
 **[⬇ Download the APK](https://github.com/Jcardenas34/pomodoro_timer_pixel/releases/latest)** · [install steps](#android)
 
@@ -29,11 +29,14 @@ Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a l
 - **Eleven pixel-art scenes**, all generated in code (Python + Pillow), each with its own weather: cherry petals, rain with splashes, snow, fountain mist, fireflies, jacaranda petals, autumn leaves, twinkling Christmas lights.
 - **A walking sprite** with four hairstyles, a Santa hat and a mustache toggle, built from a role-coded walk-cycle template.
 - **Picture-frame border.** Pick its color and width.
-- **Android home screen widget.** Start, pause and skip without opening the app.
-- **Task label + session log.** Name what you're working on; every focus block is saved to SQLite (desktop) or on-device storage (Android).
+- **Quick capture.** Type a task in one line, such as `Fix resume !high fri 2p #jobs`. Only the name is required. On Android you can also add one from the home screen widget, from a long-press on the app icon, or by sharing text from another app.
+- **One suggested task.** The app picks what to do now and says why, such as "Due tomorrow, fits your 30 minutes". It uses fixed rules on your device, with no AI service.
+- **Time per project.** See your focus time by day, week and month, correct a session, or add one you forgot to time.
+- **Yours alone.** No account and no cloud. Back up to a file you choose, or export your history as CSV.
+- **Android home screen widget.** See the suggested task, and start, pause and skip without opening the app.
 - **Preset timers.** Click the box between Start and Reset to switch from Focus to Work (30 min), Coffee (7 min) or a timer you add yourself.
 - **Configurable cycle.** Work, short and long break lengths, long-break interval, auto-start, chime on/off.
-- **Built for a second monitor.** Full screen on the screen you choose, Start/Pause and Reset stay on screen, and the rest of the controls hide after 3 seconds.
+- **Built for a second monitor too.** Full screen on the screen you choose, Start/Pause and Reset stay on screen, and the rest of the controls hide after 3 seconds.
 
 ## Gallery
 
@@ -58,9 +61,10 @@ Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a l
 
 ## How it works
 
-- **Backend (Python):** a pywebview window, SQLite for settings and sessions, and Pillow for drawing every scene and sprite sheet procedurally. Nothing is hand-drawn in an image editor.
+- **Backend (Python):** a pywebview window, SQLite for settings, tasks and sessions, and Pillow for drawing every scene and sprite sheet procedurally. Nothing is hand-drawn in an image editor.
 - **Frontend (TypeScript + Vite):** a canvas scene with wandering sprites and particle effects, the split-flap clock, and a deadline-based timer state machine.
-- **Android:** the same frontend in a Capacitor shell. There is no Python on the phone; the art is pre-rendered to PNGs and an on-device backend (`src/local.ts`) mirrors `storage.py`.
+- **Android:** the same frontend in a Capacitor shell. There is no Python on the phone: the art is pre-rendered to PNGs, and native Java keeps tasks and sessions in SQLite, so the widget and quick capture work while the page is closed.
+- **One contract:** the page talks to every host through the `Backend` interface in `src/bridge.ts`. The capture and suggestion rules exist in TypeScript and Java, and both are tested against the same `fixtures/*.json`.
 
 ---
 
@@ -134,12 +138,12 @@ To use the exe:
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\platform-tools\adb.exe"   # installed by scripts/setup-android-sdk.sh
 & $adb devices                                              # the phone should be listed as "device"
-& $adb install -r "release\PixelPomodoro-v1.4.apk"          # -r keeps your settings and history
+& $adb install -r "release\PixelPomodoro-v2.0.apk"          # -r keeps your settings and history
 ```
 
 **On the phone:**
-- The app is landscape and immersive full screen.
-- Start/Pause and Reset are always under the clock. Tap anywhere else to show the rest: Skip phase, Set task, Settings.
+- The app is immersive full screen and works in portrait and landscape.
+- Start/Pause and Reset are always under the clock. Tap anywhere else to show the rest of the controls.
 - Back closes a panel. When no panel is open, Back minimizes the app.
 - The screen stays on while the timer runs.
 - If you lock the phone or switch apps mid-phase, a notification plays the same 8-bit chime at the deadline. Allow notifications when asked on first launch. If the phone is on silent, the chime stays silent.
@@ -148,6 +152,7 @@ $adb = "$env:LOCALAPPDATA\Android\platform-tools\adb.exe"   # installed by scrip
 
 **Home screen widget:** long-press the home screen, choose Widgets, and drag out *Pixel Pomodoro* (4×2, resizable down to one row).
 - It shows your scene and sprite as a still picture, with the countdown, phase and task. At one row tall it leaves out the task.
+- It also shows the suggested task and lets you add a new one.
 - **Start/Pause** and **Skip** work with the app closed. Tapping anywhere else opens the app.
 - Android may show an alarm icon while the timer runs, because phase ends use an alarm-clock alarm to be on time.
 - Open the app once first and allow notifications, or phase ends will be silent.
@@ -176,6 +181,8 @@ npm run android:install   # adb install -r (via Windows adb.exe from WSL)
 
 The APK is at `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. Without USB, copy that file to the phone and tap it.
 
+**Keep a copy of `~/.android/debug.keystore`.** Every APK is signed with that key, and Android only updates an installed app if the new APK has the same one. Without it you would have to uninstall the app, which deletes its data, so make a backup first. For the same reason, the APK that GitHub Actions builds can't update your installed app: it is signed with a throwaway key.
+
 ### Browser-only development (works from WSL)
 
 ```bash
@@ -183,7 +190,36 @@ cd backend && python3 -m pomodoro --export-demo ../frontend/public/demo
 cd ../frontend && npm run dev        # http://localhost:5173
 ```
 
-Without pywebview, the frontend falls back to an in-page backend (`src/local.ts`). It stores settings and sessions in localStorage and uses the exported demo art. The Android build uses the same backend.
+Without pywebview, the frontend falls back to an in-page backend (`src/local.ts`). It stores everything in localStorage and uses the exported demo art.
+
+## Adding tasks quickly
+
+Write the task in one line. Everything except the name is optional.
+
+| Write | Meaning |
+|---|---|
+| `#jobs` | project |
+| `!high`, `!low` | priority |
+| `today`, `tomorrow`, `fri`, `friday`, `2027-02-28` | due day; a weekday means the next one, today included |
+| `2p` | estimate: 2 focus sessions (1 to 20) |
+
+`#project` and the priority work anywhere in the line. Days and `2p` only count at the end, so "Read the Sun article" stays a name.
+
+**How the suggestion is chosen:** overdue and due-today tasks come first, then those due tomorrow and high priority. Tasks you have already started or that have waited a long time move up. Tasks too long for the time you have move down.
+
+## Your data
+
+Tasks, sessions and settings are stored only on the device:
+
+| Where | Tasks and sessions | Error log |
+|---|---|---|
+| Windows | `%APPDATA%\PixelPomodoro\pomodoro.db` | `pomodoro.log` in the same folder |
+| Linux / WSL | `~/.local/share/PixelPomodoro/pomodoro.db` | `pomodoro.log` in the same folder |
+| Android | a SQLite database in the app's private storage | also in private storage |
+
+- **Backup:** saves settings, tasks and sessions to one JSON file. Restoring **replaces** everything on that device. A damaged file is refused and changes nothing.
+- **Moving between PC and phone:** the two don't sync. Back up on one and restore on the other to copy everything across.
+- **Upgrading from version 1:** your sessions are kept. Old task labels become finished tasks, so they appear in the history but aren't suggested. On the PC, the old database is copied to `pomodoro.db.v1.bak` first.
 
 ## Keys
 
@@ -193,12 +229,15 @@ Without pywebview, the frontend falls back to an in-page backend (`src/local.ts`
 | P | choose a preset timer |
 | R | reset the current phase |
 | N | skip to the next phase |
-| T | set the task you're working on |
+| D | suggest what to do now |
+| A | add a task |
+| T | tasks |
+| H | history |
 | S | settings (scene, sprite, border, durations, auto-start, chime) |
 | F | toggle full screen |
 | Esc | close a panel |
 
-Start/Pause and Reset are always under the clock. Click anywhere else to show the control bar (skip, task, settings, full screen). It hides again after 3 seconds.
+Start/Pause and Reset are always under the clock. Click anywhere else to show the control bar (skip, tasks, history, settings, full screen). It hides again after 3 seconds.
 
 ## Scenes and sprites
 
@@ -242,10 +281,13 @@ Keep the landmark on a side third, because the clock covers the middle of the sc
 ## Tests
 
 ```bash
-python3 -m pytest tests        # art generators, sprite template, storage, chimes
-cd frontend && npm test        # timer state machine, scene, on-device backend
-cd android && ./gradlew testDebugUnitTest           # native timer rules
+python3 -m pytest tests                     # storage, migration, backups, art generators, chimes
+cd frontend && npm test                     # timer, capture and suggestion rules, backends
+npm run build && node scripts/e2e.mjs       # the built page in headless Chromium; needs the exported demo art
+cd android && bash gradlew testDebugUnitTest   # native timer, capture, suggestion and storage
 ```
+
+GitHub Actions runs all of them on every push and pull request (`.github/workflows/ci.yml`).
 
 ## Regenerating the screenshots
 
@@ -268,9 +310,14 @@ cd ../frontend && npm run build && npm run screenshots
 - `frontend/src/flipclock.ts`: split-flap digits
 - `frontend/src/scene.ts`: canvas scene, wandering sprites, weather effects
 - `frontend/src/timer.ts`: deadline-based pomodoro state machine
-- `frontend/src/local.ts`: on-device backend (Android and browser), mirrors `storage.py`
+- `backend/pomodoro/storage.py`, `backup.py`: SQLite storage and migrations, checks on tasks, sessions and backups
+- `frontend/src/bridge.ts`, `core/types.ts`: the `Backend` interface and the data every host stores
+- `frontend/src/core/`: quick-add, suggestion, history and backup rules, with no DOM or storage
+- `frontend/src/local.ts`: browser backend on localStorage, mirrors `storage.py`
+- `frontend/src/native.ts`: Android backend, passes calls to the native database
+- `fixtures/`: cases that both the TypeScript and Java rules must pass
 - `frontend/src/android.ts`: keep-awake, handing the timer to native code and back, back button
-- `frontend/android/`: Capacitor Android project (landscape, immersive `MainActivity`)
+- `frontend/android/`: Capacitor Android project (immersive `MainActivity`)
   - `TimerState.java`: the rules of `timer.ts` for when the app is closed; keep the two in step
   - `TimerController.java`, `TimerStore.java`, `TimerReceiver.java`: shared timer state, alarms, widget buttons
   - `PomodoroWidget.java`, `PhaseNotifier.java`: home screen widget, phase-end chime
@@ -285,7 +332,9 @@ cd ../frontend && npm run build && npm run screenshots
 - [x] Android home screen widget
 - [x] Christmas LA and a Santa hat
 - [x] Single-file Windows `.exe`
-- [ ] Stats panel (session logging is already in place)
+- [x] Tasks, quick capture and one suggested task
+- [x] Time per project
+- [x] Backup and restore
 - [ ] Photo bank: upload photos → 8-bit backgrounds and likeness sprites
 
 ## License
