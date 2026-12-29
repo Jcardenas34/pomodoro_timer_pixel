@@ -50,6 +50,11 @@ Pixel Pomodoro runs on **Android** too: the same scenes, clock and sprite in a f
 | ![Los Angeles at Christmas](docs/screenshots/scene-la-christmas.png) **Los Angeles · Christmas** · golden hour · twinkling lights | |
 | ![Settings panel with background and sprite pickers](docs/screenshots/settings.png) **Settings**: scene, sprite, frame, durations | ![Control bar shown after a click](docs/screenshots/controls.png) **Controls** appear on a click or tap |
 
+<p align="center">
+  <img src="docs/screenshots/do-now.png" alt="Do now suggesting one task with the reason it was picked" width="300">
+  <img src="docs/screenshots/history.png" alt="History showing focus time per project for the week" width="300">
+</p>
+
 ## Quick start
 
 | Platform | How |
