@@ -64,6 +64,7 @@ async function setTask(page, task) {
   await page.keyboard.press("t");
   await page.keyboard.type(task);
   await page.keyboard.press("Enter");
+  await page.click(".task-pick"); // work on it, which closes the panel
 }
 
 async function pickBackground(page, city) {

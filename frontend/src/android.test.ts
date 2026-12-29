@@ -28,13 +28,13 @@ const cfg = {
 };
 const idle = {
   rev: 0, phase: "work", status: "idle", worksDone: 0, started: false, endsAt: 0, remainingMs: 1_500_000,
-  sessionId: null, task: "",
+  sessionId: null, taskId: null, task: "",
 };
 const settle = () => new Promise((r) => setTimeout(r));
 
 async function setup() {
   const timer = new PomodoroTimer(cfg, () => 1_000);
-  let session: SessionInfo = { sessionId: null, task: "" };
+  let session: SessionInfo = { sessionId: null, taskId: null, task: "" };
   const shell = (await AndroidShell.setup({
     timer,
     getSession: () => session,
@@ -52,17 +52,17 @@ describe("AndroidShell", () => {
 
   it("picks up a phase that was started while the app was closed", async () => {
     native.load.mockResolvedValue({
-      ...idle, rev: 3, status: "running", started: true, endsAt: 61_000, sessionId: 7, task: "Write",
+      ...idle, rev: 3, status: "running", started: true, endsAt: 61_000, sessionId: 7, taskId: 4, task: "Write",
     });
     const { timer, shell, session } = await setup();
     expect(timer.status).toBe("running");
     expect(timer.remainingMs()).toBe(60_000);
-    expect(session()).toEqual({ sessionId: 7, task: "Write" });
+    expect(session()).toEqual({ sessionId: 7, taskId: 4, task: "Write" });
     expect(shell.mayTick).toBe(true);
     timer.pause();
     await settle();
     expect(native.save).toHaveBeenCalledTimes(1);
-    expect(native.save.mock.calls[0][0]).toMatchObject({ rev: 3, status: "paused", sessionId: 7, task: "Write" });
+    expect(native.save.mock.calls[0][0]).toMatchObject({ rev: 3, status: "paused", sessionId: 7, taskId: 4, task: "Write" });
   });
 
   it("stops ticking and doesn't save when hidden, then adopts the native state", async () => {

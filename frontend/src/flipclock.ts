@@ -62,10 +62,14 @@ export class FlipClock {
   readonly el: HTMLDivElement;
   private cards: FlipCard[];
   private first = true;
+  private label = "";
+  private still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor() {
     this.el = document.createElement("div");
     this.el.className = "flipclock";
+    this.el.setAttribute("role", "timer");
+    this.el.setAttribute("aria-live", "off"); // readable on demand, never announced
     this.el.style.setProperty("--flip-ms", `${FLIP_MS}ms`);
     this.cards = [new FlipCard(), new FlipCard(), new FlipCard(), new FlipCard()];
     const colon = document.createElement("div");
@@ -80,7 +84,11 @@ export class FlipClock {
     const mm = Math.min(99, Math.floor(total / 60));
     const ss = total % 60;
     const digits = `${String(mm).padStart(2, "0")}${String(ss).padStart(2, "0")}`;
-    digits.split("").forEach((d, i) => this.cards[i].set(d, !this.first));
+    const label = `${mm} minutes ${ss} seconds left`;
+    if (label === this.label) return;
+    this.label = label;
+    this.el.setAttribute("aria-label", label);
+    digits.split("").forEach((d, i) => this.cards[i].set(d, !this.first && !this.still.matches));
     this.first = false;
   }
 }

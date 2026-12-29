@@ -1,81 +1,10 @@
 import type { Settings } from "../bridge";
+import type { Backup } from "../core/types";
+import { isNative } from "../local";
 import { PRESET_MINUTES_MAX, PRESET_NAME_MAX, type Preset } from "../presets";
-
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", html = ""): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (className) e.className = className;
-  if (html) e.innerHTML = html;
-  return e;
-}
-
-/** A centered modal panel. Only one is open at a time. */
-class Panel {
-  readonly el: HTMLDivElement;
-  protected body: HTMLDivElement;
-
-  constructor(title: string) {
-    this.el = el("div", "panel");
-    this.el.hidden = true;
-    const box = el("div", "panel-box");
-    box.append(el("h2", "", title));
-    this.body = el("div", "panel-body");
-    box.append(this.body);
-    this.el.append(box);
-    // Close on click, not pointerdown: the panel must still be there when the tap ends, or the tap
-    // lands on the timer buttons underneath. The press has to start on the backdrop too, so
-    // dragging a text selection out of the input doesn't close the panel.
-    let pressedBackdrop = false;
-    this.el.addEventListener("pointerdown", (e) => {
-      pressedBackdrop = e.target === this.el;
-    });
-    this.el.addEventListener("click", (e) => {
-      if (e.target === this.el && pressedBackdrop) this.close();
-    });
-  }
-
-  get isOpen(): boolean {
-    return !this.el.hidden;
-  }
-
-  open(): void {
-    this.el.hidden = false;
-  }
-
-  close(): void {
-    this.el.hidden = true;
-  }
-}
-
-export class TaskPanel extends Panel {
-  private input: HTMLInputElement;
-
-  constructor(onSubmit: (task: string) => void) {
-    super("What are you working on?");
-    const form = el("form");
-    this.input = el("input");
-    this.input.type = "text";
-    this.input.maxLength = 60;
-    this.input.placeholder = "e.g. Write chapter 3";
-    this.input.enterKeyHint = "done";
-    const hint = el("p", "hint keys-hint", "Enter to save &middot; Esc to cancel");
-    const save = el("button", "ctl panel-action", "Save");
-    save.type = "submit";
-    form.append(this.input, hint, save);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      onSubmit(this.input.value.trim());
-      this.close();
-    });
-    this.body.append(form);
-  }
-
-  openWith(current: string): void {
-    this.input.value = current;
-    this.open();
-    this.input.focus();
-    this.input.select();
-  }
-}
+import { confirmIn } from "./confirm";
+import { button, el, field } from "./dom";
+import { Panel } from "./panel";
 
 /** Form for a new preset timer. */
 export class PresetPanel extends Panel {
@@ -129,8 +58,7 @@ export class PresetPanel extends Panel {
 
   openWith(): void {
     this.form.reset();
-    this.open();
-    this.name.focus();
+    this.open(this.name);
   }
 }
 
@@ -189,6 +117,16 @@ class Picker {
   }
 }
 
+/** What the Data section's buttons do. */
+export interface DataActions {
+  backUp: () => void;
+  /** Reads and checks the file; undefined if it can't be used (the user has been told). */
+  readBackup: (file: File) => Promise<Backup | undefined>;
+  restore: (backup: Backup) => void;
+  exportCsv: () => void;
+  saveLog: () => void;
+}
+
 type NumberKey = "frameWidth" | "workMinutes" | "shortMinutes" | "longMinutes" | "longEvery";
 type BoolKey = "autoStartBreaks" | "autoStartWork" | "sound" | "mustache";
 
@@ -202,6 +140,7 @@ export class SettingsPanel extends Panel {
   /** onChange fires live on every edit so the border, background and sprite preview instantly. */
   constructor(
     private onChange: (values: Partial<Settings>) => void,
+    private data: DataActions,
     backgrounds: BackgroundChoice[] = [],
     sprites: SpriteChoice[] = [],
   ) {
@@ -286,20 +225,55 @@ export class SettingsPanel extends Panel {
       input.addEventListener("change", () => this.onChange({ [key]: input.checked }));
     }
 
-    const done = el("button", "ctl panel-action", "Done");
-    done.type = "button";
-    done.addEventListener("click", () => this.close());
-    this.body.append(grid, el("p", "hint", "Changes save automatically<span class=\"keys-hint\"> &middot; Esc to close</span>"), done);
+    if (isNative()) {
+      const on = this.field(grid, "reminderOn", "Morning reminder", "checkbox");
+      const time = this.field(grid, "reminderTime", "Reminder time", "time");
+      on.addEventListener("change", () => this.onChange({ reminderOn: on.checked }));
+      time.addEventListener("change", () => {
+        if (time.value) this.onChange({ reminderTime: time.value });
+      });
+    }
+
+    const done = button("ctl panel-action", "Done", () => this.close());
+    this.body.append(grid, el("p", "hint", "Changes save automatically<span class=\"keys-hint\"> &middot; Esc to close</span>"), this.dataSection(), done);
+  }
+
+  private dataSection(): HTMLElement {
+    const section = el("section", "data-section");
+    const file = el("input");
+    file.type = "file";
+    file.accept = ".json,application/json";
+    file.hidden = true;
+    const actions = el("div");
+    file.addEventListener("change", async () => {
+      const picked = file.files?.[0];
+      file.value = ""; // so the same file can be picked again
+      const backup = picked && (await this.data.readBackup(picked));
+      if (!backup) return;
+      const when = new Date(backup.exportedAt * 1000).toLocaleString();
+      confirmIn(
+        actions,
+        `Replace everything with the backup from ${when}? It has ${backup.tasks.length} tasks and ${backup.sessions.length} sessions. What is in the app now will be gone.`,
+        "Replace",
+        () => this.data.restore(backup),
+      );
+      actions.scrollIntoView({ block: "nearest" });
+    });
+    const row = el("div", "button-row start");
+    row.append(
+      button("ctl", "Back up", this.data.backUp),
+      button("ctl", "Restore", () => file.click()),
+      button("ctl", "Export CSV", this.data.exportCsv),
+      button("ctl", "Save error log", this.data.saveLog),
+    );
+    actions.append(row);
+    section.append(el("h3", "", "Data"), actions, file);
+    return section;
   }
 
   private field(grid: HTMLElement, key: keyof Settings, label: string, type: string): HTMLInputElement {
-    const id = `setting-${key}`;
-    const lab = el("label", "", label);
-    lab.htmlFor = id;
-    const input = el("input");
+    const input = field(grid, `setting-${key}`, label, el("input"));
     input.type = type;
-    input.id = id;
-    grid.append(lab, input);
     this.inputs.set(key, input);
     return input;
   }

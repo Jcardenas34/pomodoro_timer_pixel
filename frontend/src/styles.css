@@ -351,6 +351,24 @@ body {
   cursor: default;
 }
 
+/* --- current task, "Do now" and quick add ------------------------------ */
+.task-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 96vw;
+}
+
+.task-bar .ctl {
+  pointer-events: auto;
+}
+
+.task-bar .ctl-now {
+  border-color: var(--ui-accent);
+}
+
 /* Plain text, no box: it must not look like something to click. */
 .task-caption {
   font-family: var(--pixel-font);
@@ -358,7 +376,7 @@ body {
   color: var(--ui-fg);
   text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
   font-size: clamp(9px, 1vw, 22px);
-  max-width: 70vw;
+  max-width: 45vw;
   padding: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -383,7 +401,8 @@ body {
   transition: opacity 0.4s;
 }
 
-#frame.bar-open .controls {
+#frame.bar-open .controls,
+.controls:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
 }
@@ -421,7 +440,11 @@ body {
 /* --- panels ----------------------------------------------------------- */
 .panel {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: var(--view-top, 0);
+  height: var(--view-height, 100%);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display: grid;
   place-items: center;
   background: rgba(0, 0, 0, 0.45);
@@ -509,8 +532,10 @@ body {
 }
 
 .panel-box {
-  max-height: calc(100dvh - 24px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(var(--view-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* --- background picker ------------------------------------------------ */
@@ -524,7 +549,8 @@ body {
 
 .bg-grid {
   display: grid;
-  grid-template-columns: repeat(5, 96px);
+  grid-template-columns: repeat(auto-fill, 96px);
+  width: min(512px, 100%);
   gap: 8px;
   margin-bottom: 22px;
 }
@@ -576,10 +602,433 @@ body {
   outline: 2px solid var(--ui-accent);
 }
 
-/* Short screens (landscape phones): lift the clock so the task name clears the control bar. */
-@media (max-height: 420px) {
+/* --- lists and forms in panels ---------------------------------------- */
+.panel-box {
+  line-height: 1.5;
+  user-select: text;
+}
+
+.panel-box h2:focus {
+  outline: none; /* focused only so that screen readers announce the panel */
+}
+
+.panel-box h3 {
+  font-size: 11px;
+  color: #b8bfdc;
+  margin: 20px 0 6px;
+}
+
+.panel-box ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.panel-box summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.button-row.start {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+
+.ctl.primary {
+  color: #1a1c2c;
+  background: var(--ui-accent);
+}
+
+.ctl.primary:hover {
+  background: #ffc04d;
+}
+
+.ctl.danger {
+  background: #7e2553;
+  color: var(--ui-fg);
+}
+
+.ctl.small {
+  font-size: 9px;
+  box-shadow: none;
+  border-width: 2px;
+}
+
+.controls .ctl:disabled,
+.panel .ctl:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.confirm-text {
+  margin: 18px 0 0;
+  max-width: 46em;
+}
+
+.empty {
+  margin: 20px 0;
+  color: #d5daf0;
+}
+
+.settings-grid.wide {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.settings-grid select,
+.settings-grid input[type="text"],
+.settings-grid input[type="date"],
+.settings-grid input[type="time"] {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 12px;
+  padding: 8px;
+  color: #000;
+  background: var(--ui-fg);
+  border: 3px solid #000;
+  border-radius: 0;
+}
+
+.settings-grid input[type="time"] {
+  width: auto;
+}
+
+/* Quick add */
+.quick-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.quick-preview {
+  grid-column: 1 / -1;
+  min-height: 2.6em;
+  margin: 0;
+  font-size: 10px;
+  color: #d5daf0;
+  overflow-wrap: anywhere;
+}
+
+/* Task list */
+.task-list {
+  width: min(620px, 100%);
+}
+
+.task-row,
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid #3a4a80;
+}
+
+.task-row.current {
+  background: #29366f;
+}
+
+.task-check {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* The box is smaller than the area that can be tapped. */
+.task-check::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  border: 3px solid var(--ui-fg);
+}
+
+.task-check:hover::before {
+  border-color: var(--ui-accent);
+}
+
+.task-check.checked::before {
+  background: var(--ui-fg);
+  box-shadow: inset 0 0 0 3px var(--ui-bg);
+}
+
+.task-pick,
+.session-what {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  font: inherit;
+  text-align: left;
+  color: var(--ui-fg);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+}
+
+.task-pick {
+  cursor: pointer;
+}
+
+.task-pick:hover .task-name {
+  color: var(--ui-accent);
+}
+
+.task-pick:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.task-name {
+  overflow-wrap: anywhere;
+}
+
+.task-details {
+  font-size: 9px;
+  color: #b8bfdc;
+}
+
+.tag {
+  margin-left: 8px;
+  padding: 2px 4px;
+  font-size: 8px;
+  color: #1a1c2c;
+  background: var(--ui-accent);
+}
+
+.task-done,
+.session-list {
+  margin-top: 20px;
+}
+
+/* Do now */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip {
+  font: inherit;
+  font-size: 10px;
+  color: var(--ui-fg);
+  background: none;
+  border: 2px solid #8089ae;
+  padding: 8px;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  color: #1a1c2c;
+  background: var(--ui-fg);
+  border-color: var(--ui-fg);
+}
+
+.suggestion {
+  margin-top: 20px;
+  width: min(560px, 100%);
+}
+
+.suggestion p {
+  margin: 0 0 12px;
+}
+
+.suggestion-name {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-project,
+.suggestion-reason {
+  color: #d5daf0;
+}
+
+/* History */
+.history-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0;
+  text-align: center;
+}
+
+.history-total strong {
+  font-size: 20px;
+}
+
+.project-bar {
+  margin: 14px 0;
+}
+
+.project-bar summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  list-style: none;
+}
+
+.project-bar summary::-webkit-details-marker {
+  display: none;
+}
+
+.project-bar summary .bar-name::before {
+  content: "+ ";
+}
+
+.project-bar[open] summary .bar-name::before {
+  content: "- ";
+}
+
+.bar-name {
+  overflow-wrap: anywhere;
+}
+
+.bar-track {
+  grid-column: 1 / -1;
+  height: 14px;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  background: var(--ui-accent);
+}
+
+.project-bar li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 0 0 2em;
+  font-size: 10px;
+  color: #d5daf0;
+}
+
+.data-section {
+  margin-top: 26px;
+}
+
+.toast {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  font-family: var(--pixel-font);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #1a1c2c;
+  background: var(--ui-fg);
+  border: 3px solid #1a1c2c;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* Short screens (landscape phones): shrink the clock so everything clears the control bar. */
+@media (max-height: 420px) and (orientation: landscape) {
+  :root {
+    --card-w: min(13vw, 34vh / 1.5);
+  }
+
   .center {
-    padding-bottom: 28px;
+    padding-bottom: 56px;
+    gap: 10px;
+  }
+}
+
+/* Narrow screens (portrait phones): the clock spans the width, and the timer's name gets its own row. */
+@media (max-width: 640px) and (orientation: portrait) {
+  :root {
+    --card-w: 19vw;
+  }
+
+  .center {
+    gap: 18px;
+    padding-bottom: 90px;
+  }
+
+  .transport {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .preset-menu {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+  }
+
+  .task-caption {
+    flex-basis: 100%;
+    max-width: 92vw;
+    text-align: center;
+  }
+
+  .panel-box {
+    width: calc(100vw - 24px);
+    padding: 18px 14px;
+  }
+
+  .settings-grid {
+    gap: 14px 12px;
+  }
+
+  .settings-grid.wide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .settings-grid.wide input,
+  .settings-grid.wide select {
+    margin-bottom: 8px;
+  }
+
+  .swatches {
+    flex-wrap: wrap;
+    max-width: 120px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -616,18 +1065,46 @@ body {
     min-width: 44px;
   }
 
+  .ctl.small {
+    padding: 8px;
+  }
+
+  .chip,
+  .panel-box summary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .project-bar summary {
+    align-content: center;
+  }
+
+  .preset-list .preset-remove {
+    min-width: 48px;
+  }
+
   /* A landscape phone is ~400px tall: let tall panels scroll instead of clipping. */
   .panel-box {
     padding: 16px 20px;
+  }
+
+  /* 16px or more, or the browser zooms in on the field. */
+  .panel-box input[type="text"],
+  .panel-box input[type="date"],
+  .panel-box input[type="time"],
+  .panel-box input[type="number"],
+  .panel-box select {
+    font-size: 16px;
+    min-height: 44px;
   }
 
   .settings-grid {
     gap: 10px 20px;
   }
 
-  .settings-grid input[type="number"] {
-    font-size: 14px;
-    padding: 8px;
+
+  .settings-grid input[type="color"] {
+    height: 44px;
   }
 
   .settings-grid input[type="checkbox"] {

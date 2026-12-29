@@ -1,6 +1,6 @@
 import type { Settings } from "../bridge";
 import { activePreset, allPresets, FOCUS_ID } from "../presets";
-import { el } from "./panels";
+import { el, rememberFocus } from "./dom";
 
 export interface PresetMenuHooks {
   onOpen: () => void;
@@ -14,6 +14,7 @@ export class PresetMenu {
   readonly el = el("div", "preset-menu");
   private button = el("button", "phase-name");
   private list = el("div", "preset-list");
+  private restoreFocus = () => {};
 
   constructor(private hooks: PresetMenuHooks) {
     this.button.type = "button";
@@ -36,6 +37,7 @@ export class PresetMenu {
   }
 
   openWith(settings: Settings): void {
+    if (!this.isOpen) this.restoreFocus = rememberFocus();
     this.render(settings);
     this.list.hidden = false;
     this.button.setAttribute("aria-expanded", "true");
@@ -43,9 +45,10 @@ export class PresetMenu {
   }
 
   close(): void {
+    if (!this.isOpen) return;
     this.list.hidden = true;
     this.button.setAttribute("aria-expanded", "false");
-    this.button.blur(); // so Space goes back to starting the timer
+    this.restoreFocus(); // so Space goes back to starting the timer
   }
 
   render(settings: Settings): void {

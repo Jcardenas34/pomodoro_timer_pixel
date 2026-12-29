@@ -23,6 +23,11 @@ type Facing = Direction | "left";
  * one axis at a time (never diagonally) toward grid-snapped spots, then stands
  * for a while and sometimes turns to face the viewer.
  */
+interface View {
+  left: number;
+  right: number;
+}
+
 class Wanderer {
   x: number;
   y: number;
@@ -36,8 +41,10 @@ class Wanderer {
     private img: HTMLImageElement,
     private meta: SpriteMeta,
     public ground: BackgroundMeta,
+    /** Scene x range that is on screen; shared with the Scene, which updates it. */
+    private view: View,
   ) {
-    this.x = this.snap(rand(24, SCENE_W - 24));
+    this.x = this.pickX();
     this.y = this.pickY();
     this.targetX = this.x;
     this.targetY = this.y;
@@ -46,6 +53,10 @@ class Wanderer {
 
   private snap(v: number): number {
     return Math.round(v / GRID) * GRID;
+  }
+
+  private pickX(): number {
+    return this.snap(rand(this.view.left + 16, this.view.right - 16));
   }
 
   /** Feet y within the walkable band. */
@@ -60,6 +71,14 @@ class Wanderer {
     if (this.y < ground.groundTop + 6 || this.y > ground.groundBottom) {
       this.y = this.targetY = this.pickY();
     }
+  }
+
+  /** Head for a spot that is on screen if the view has shrunk. */
+  comeIntoView(): void {
+    const { left, right } = this.view;
+    if (this.x >= left && this.x <= right && this.targetX >= left && this.targetX <= right) return;
+    this.x = Math.min(right - 16, Math.max(left + 16, this.x));
+    this.targetX = this.pickX();
   }
 
   /** Continue from another walker's position, heading and pause (used when swapping sprites). */
@@ -79,7 +98,7 @@ class Wanderer {
       // Now and then glance at the viewer, like a waiting NPC.
       if (this.idleFor > 0.5 && Math.random() < dt * 0.4) this.facing = "down";
       if (this.idleFor <= 0) {
-        this.targetX = this.snap(rand(16, SCENE_W - 16));
+        this.targetX = this.pickX();
         this.targetY = this.pickY();
         this.stepT = 0;
       }
@@ -388,6 +407,8 @@ export class Scene {
   private sprites: Wanderer[] = [];
   private particles: Particle[] = [];
   private t = 0;
+  private view: View = { left: 0, right: SCENE_W };
+  private still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor() {
     this.canvas = document.createElement("canvas");
@@ -410,13 +431,22 @@ export class Scene {
     const imgs = await Promise.all(assets.map((a) => loadImage(a.src)));
     const previous = this.sprites;
     this.sprites = assets.map((a, i) => {
-      const w = new Wanderer(imgs[i], a.meta, this.bgMeta);
+      const w = new Wanderer(imgs[i], a.meta, this.bgMeta, this.view);
       if (previous[i]) w.takePlaceOf(previous[i]);
       return w;
     });
   }
 
+  /** A window narrower than 16:9 shows only the middle of the scene. Walkers stay within it. */
+  fit(width: number, height: number): void {
+    const shown = Math.min(SCENE_W, (SCENE_H * width) / Math.max(1, height));
+    this.view.left = (SCENE_W - shown) / 2;
+    this.view.right = (SCENE_W + shown) / 2;
+    for (const s of this.sprites) s.comeIntoView();
+  }
+
   update(dt: number): void {
+    if (this.still.matches) return;
     this.t += dt;
     for (const s of this.sprites) s.update(dt);
     for (const p of this.particles) p.update(dt, this.t);

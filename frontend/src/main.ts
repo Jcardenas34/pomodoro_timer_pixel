@@ -4,23 +4,46 @@ import "./styles.css";
 
 import { AndroidShell } from "./android";
 import { connect, type Asset, type BackgroundMeta, type Settings, type SpriteMeta } from "./bridge";
+import { parseBackup } from "./core/backup";
+import { sessionsCsv } from "./core/csv";
+import { dayOf } from "./core/days";
+import type { Task } from "./core/types";
+import { ErrorReporter } from "./errors";
 import { FlipClock } from "./flipclock";
 import { isNative } from "./local";
+import { onTasksChanged } from "./native";
 import { Scene } from "./scene";
 import { chime } from "./sound";
 import { activePreset, FOCUS_ID } from "./presets";
+import { SessionLog } from "./session-log";
+import { TaskStore } from "./task-store";
 import { BREAK_NAME, PomodoroTimer, TOGGLE_LABEL } from "./timer";
+import { button, el, keyboardFocus } from "./ui/dom";
+import { HistoryPanel } from "./ui/history-panel";
 import { PresetMenu } from "./ui/preset-menu";
-import { PresetPanel, SettingsPanel, TaskPanel } from "./ui/panels";
+import { PresetPanel, SettingsPanel, type DataActions } from "./ui/panels";
+import { SuggestPanel } from "./ui/suggest-panel";
+import { TaskPanel } from "./ui/task-panel";
+import { Toast } from "./ui/toast";
 
 const CONTROLS_HIDE_MS = 3000;
 
+/** After any date the app will see; for "all sessions". */
+const END_OF_TIME = 1e11;
+
 async function boot(): Promise<void> {
   const api = await connect();
+  const reporter = new ErrorReporter((message) => api.log_error(message));
+  reporter.install();
+  const toast = new Toast();
+  const guard = reporter.guard((message) => toast.show(message));
   const state = await api.get_state();
   let settings: Settings = state.settings;
-  let task = "";
-  let sessionId: number | null = null;
+  /** What the user is working on. The name is kept for the widget and for when the list isn't loaded. */
+  let task: Pick<Task, "id" | "name"> | null = null;
+  const today = () => dayOf(new Date());
+  const store = new TaskStore(api, guard);
+  const log = new SessionLog(api, guard, () => android?.save());
 
   // --- DOM -------------------------------------------------------------
   const app = document.getElementById("app")!;
@@ -33,9 +56,20 @@ async function boot(): Promise<void> {
   // Start/pause and reset are always on screen; everything else lives in the auto-hiding bar.
   const transport = document.createElement("div");
   transport.className = "transport";
-  const caption = document.createElement("div");
-  caption.className = "task-caption";
-  center.append(clock.el, transport, caption);
+  const taskBar = el("div", "task-bar");
+  const caption = el("span", "task-caption");
+  const doneButton = button("ctl", "Done", () => {
+    const current = task && store.byId(task.id);
+    if (current) void finishTask(current);
+  });
+  const doNowButton = button("ctl ctl-now", "Do now", () => suggestPanel.openNow());
+  doNowButton.title = "Suggest what to work on (D)";
+  const addButton = button("ctl", "+ Task", () => taskPanel.openList(true));
+  addButton.title = "Add a task (A)";
+  taskBar.append(caption, doneButton, doNowButton, addButton);
+  center.append(clock.el, transport, taskBar);
+  const announcer = el("div", "sr-only");
+  announcer.setAttribute("aria-live", "polite");
 
   const controls = document.createElement("div");
   controls.className = "controls";
@@ -46,7 +80,8 @@ async function boot(): Promise<void> {
   ];
   const barButtons: ButtonSpec[] = [
     ["skip", "Skip phase", "N", () => timer.skip()],
-    ["task", "Set task", "T", () => taskPanel.openWith(task)],
+    ["tasks", "Tasks", "T", () => openTasks()],
+    ["history", "History", "H", () => void historyPanel.openHistory()],
     ["settings", "Settings", "S", () => settingsPanel.openWith(settings)],
     ["full", "Full screen", "F", () => void api.toggle_fullscreen()],
   ];
@@ -58,8 +93,8 @@ async function boot(): Promise<void> {
     b.title = `${title} (${key})`;
     b.innerHTML = `<span class="ctl-label">${title}</span><kbd>${key}</kbd>`;
     b.addEventListener("click", () => {
+      if (!keyboardFocus(b)) b.blur(); // or Space would press it again instead of starting the timer
       action();
-      b.blur();
     });
     return b;
   }
@@ -86,11 +121,20 @@ async function boot(): Promise<void> {
   transport.append(playButton, presetMenu.el, resetButton);
   controls.append(...barButtons.map(makeButton));
 
-  const taskPanel = new TaskPanel((t) => {
-    task = t;
-    renderTransport();
-    android?.save();
+  const taskPanel = new TaskPanel(store, {
+    today,
+    currentId: () => task?.id ?? null,
+    onPick: setTask,
+    onDone: (t) => void finishTask(t),
   });
+  const suggestPanel = new SuggestPanel(store, {
+    today,
+    presetMinutes: () => activePreset(settings).minutes,
+    focusMinutes: () => (activePreset(settings).breaks ? activePreset(settings).minutes : settings.workMinutes),
+    onStart: startTask,
+    onDone: (t) => void finishTask(t),
+  });
+  const historyPanel = new HistoryPanel(api, store, guard, today);
   const backgrounds = state.assets.filter((a) => a.kind === "background") as Asset<BackgroundMeta>[];
   const allSprites = state.assets.filter((a) => a.kind === "sprite" && a.active) as Asset<SpriteMeta>[];
   const sprites = allSprites.filter((s) => !s.meta.base); // variants are reached through their base
@@ -113,6 +157,7 @@ async function boot(): Promise<void> {
       }
       storeSettings(values);
     },
+    dataActions(),
     backgrounds,
     sprites.map((s) => ({
       id: s.id,
@@ -124,16 +169,17 @@ async function boot(): Promise<void> {
     })),
   );
 
-  const panels = [taskPanel, settingsPanel, presetPanel];
+  const panels = [taskPanel, suggestPanel, historyPanel, settingsPanel, presetPanel];
   const overlays = [...panels, presetMenu];
-  /** Close whatever is open; false if nothing was. */
+  /** Escape or Android back: leave a sub-view or close what is open; false if nothing was. */
   function closeOverlays(): boolean {
+    if (panels.some((p) => p.isOpen && p.back())) return true;
     const wasOpen = overlays.some((o) => o.isOpen);
     for (const o of overlays) o.close();
     return wasOpen;
   }
 
-  frame.append(scene.canvas, center, controls, ...panels.map((p) => p.el));
+  frame.append(scene.canvas, center, controls, ...panels.map((p) => p.el), toast.el, announcer);
   app.append(frame);
 
   // --- timer -----------------------------------------------------------
@@ -150,11 +196,12 @@ async function boot(): Promise<void> {
   const timer = new PomodoroTimer(timerConfig(), isNative() ? () => Date.now() : undefined);
   const android = await AndroidShell.setup({
     timer,
-    getSession: () => ({ sessionId, task }),
+    getSession: () => ({ sessionId: log.id, taskId: task?.id ?? null, task: task?.name ?? "" }),
     setSession: (s) => {
-      sessionId = s.sessionId;
-      task = s.task;
+      log.adopt(s.sessionId);
+      task = s.taskId === null ? null : { id: s.taskId, name: s.task };
     },
+    onResume: () => void store.load(),
     closePanel: closeOverlays,
   });
   const playChime = (kind: "work" | "break") => {
@@ -162,7 +209,7 @@ async function boot(): Promise<void> {
   };
 
   function storeSettings(values: Partial<Settings>): void {
-    void api.save_settings(values).then(() => android?.refreshWidget());
+    void guard("save your settings", () => api.save_settings(values)).then(() => android?.refreshWidget());
   }
 
   function saveSettings(values: Partial<Settings>): void {
@@ -176,36 +223,139 @@ async function boot(): Promise<void> {
     timer.select(timerConfig());
   }
 
-  // Only work phases are logged, and not one-off timers: that is the time spent on a task.
-  timer.on(async (e) => {
-    if (e.phase !== "work") {
-      if (e.type === "complete") playChime("work");
+  // --- tasks -----------------------------------------------------------
+  function openTasks(): void {
+    // Typing is the likely next step at a desk; on a phone it would hide the list behind the keyboard.
+    taskPanel.openList(!window.matchMedia("(pointer: coarse)").matches);
+  }
+
+  /** The session being timed belongs to a task finished meanwhile, so it stays there. */
+  let sessionSettled = false;
+
+  /** Work on another task. A session already being timed moves to it as a whole. */
+  function setTask(t: Task | null): void {
+    if (t?.id === task?.id) return;
+    task = t && { id: t.id, name: t.name };
+    if (timer.phase === "work" && !sessionSettled) log.reassign(task?.id ?? null, timer.elapsedMs());
+    android?.save();
+  }
+
+  /** "Do now" said yes: end what was running, then start a focus session on this task. */
+  function startTask(t: Task): void {
+    if (t.id === task?.id && timer.phase === "work" && timer.status !== "idle" && activePreset(settings).breaks) {
+      timer.start(); // already on it: just make sure it isn't paused
       return;
     }
-    if (e.type === "start") {
-      if (!activePreset(settings).breaks) return;
-      sessionId = await api.start_session(task || null, "work");
-      android?.save(); // the state saved at the start had no session id yet
-    } else if (sessionId !== null) {
-      const id = sessionId;
-      sessionId = null;
-      await api.end_session(id, Math.round(e.elapsedMs / 1000), e.type === "complete");
+    if (!activePreset(settings).breaks) selectPreset({ preset: FOCUS_ID });
+    else timer.select(timerConfig());
+    task = { id: t.id, name: t.name };
+    timer.start();
+  }
+
+  async function finishTask(t: Task): Promise<void> {
+    if (!(await store.save({ id: t.id, doneAt: Math.floor(Date.now() / 1000) }))) return;
+    const wasCurrent = task?.id === t.id;
+    if (wasCurrent) {
+      task = null;
+      sessionSettled = true;
+      android?.save();
     }
-    if (e.type === "complete") playChime("break");
+    toast.show("Done. Nice work.", {
+      label: "Undo",
+      run: () => {
+        void store.save({ id: t.id, doneAt: null });
+        if (wasCurrent && !task) {
+          task = { id: t.id, name: t.name };
+          sessionSettled = false;
+          android?.save();
+        }
+      },
+    });
+    if (wasCurrent && !panels.some((p) => p.isOpen)) suggestPanel.openNow();
+  }
+
+  store.onChange = () => {
+    if (task) {
+      const current = store.byId(task.id);
+      if (!current) setTask(null); // deleted
+      else if (current.name !== task.name) {
+        task = { id: current.id, name: current.name };
+        android?.save();
+      }
+    }
+    for (const p of [taskPanel, suggestPanel, historyPanel]) if (p.isOpen) p.render();
+    android?.refreshWidget(); // it shows a suggestion
+  };
+  onTasksChanged(() => void store.load());
+
+  // --- backup and export -------------------------------------------------
+  function dataActions(): DataActions {
+    const saveFile = async (what: string, name: string, mime: string, make: () => Promise<string>) => {
+      const saved = await guard(what, async () => api.save_file(name, mime, await make()));
+      if (saved) toast.show(`Saved ${name}`);
+    };
+    return {
+      backUp: () => void saveFile("make a backup", `pixel-pomodoro-${today()}.json`, "application/json", async () => {
+        await log.settled();
+        return JSON.stringify(await api.export_backup(), null, 1);
+      }),
+      exportCsv: () => void saveFile("export your sessions", `pixel-pomodoro-${today()}.csv`, "text/csv", async () =>
+        sessionsCsv(await api.list_sessions(0, END_OF_TIME), await api.list_tasks())),
+      saveLog: () => void saveFile("save the error log", `pixel-pomodoro-log-${today()}.txt`, "text/plain", async () =>
+        (await api.get_log()) || "No errors logged."),
+      readBackup: async (file) => {
+        toast.hide(); // it may be about the previous file
+        try {
+          return parseBackup(await file.text());
+        } catch (error) {
+          toast.show(error instanceof Error ? error.message : "Could not read this file");
+          return undefined;
+        }
+      },
+      restore: async (backup) => {
+        await log.settled();
+        const ok = await guard("restore the backup", async () => (await api.import_backup(backup), true));
+        if (!ok) return;
+        // The running session's id means something else in the restored data, so forget it.
+        log.adopt(null);
+        task = null;
+        timer.select(timerConfig());
+        await guard("reset the timer", async () => android?.flush());
+        location.reload();
+      },
+    };
+  }
+
+  // Only work phases are logged, and not one-off timers: that is the time spent on a task.
+  timer.on((e) => {
+    if (e.type === "complete") {
+      playChime(e.phase === "work" ? "break" : "work");
+      if (e.phase === "work" && !timerConfig().breaks) announcer.textContent = `${activePreset(settings).name} done`;
+    }
+    if (e.phase !== "work") return;
+    sessionSettled = false;
+    if (e.type === "start") {
+      if (activePreset(settings).breaks) log.start(task?.id ?? null);
+      return;
+    }
+    log.end(e.elapsedMs, e.type === "complete");
+    if (task) void log.settled().then(() => store.load()); // its time so far has grown
   });
 
   let rendered = "";
   /** Runs every frame, so it leaves the DOM alone unless something it shows has changed. */
   function renderTransport(): void {
-    const next = [timer.phase, timer.status, task, activePreset(settings).name].join("|");
+    const next = [timer.phase, timer.status, task?.id, task?.name, activePreset(settings).name].join("|");
     if (next === rendered) return;
     rendered = next;
     playLabel.textContent = TOGGLE_LABEL[timer.status];
-    presetMenu.setLabel(timer.phase === "work" ? activePreset(settings).name : BREAK_NAME[timer.phase]);
+    const label = timer.phase === "work" ? activePreset(settings).name : BREAK_NAME[timer.phase];
+    presetMenu.setLabel(label);
+    if (transport.dataset.phase && transport.dataset.phase !== timer.phase) announcer.textContent = label.toLowerCase();
     transport.dataset.phase = timer.phase;
     resetButton.disabled = timer.status === "idle";
-    caption.textContent = task;
-    caption.hidden = !task;
+    caption.textContent = task?.name ?? "";
+    caption.hidden = doneButton.hidden = !task;
   }
 
   function applySettings(): void {
@@ -221,6 +371,24 @@ async function boot(): Promise<void> {
   await scene.setSprites(sprite ? [sprite] : []);
 
   applySettings();
+  await store.load();
+
+  // --- layout ----------------------------------------------------------
+  /** Panels fill the part of the window the on-screen keyboard leaves free. */
+  function fitWindow(): void {
+    const view = window.visualViewport;
+    frame.style.setProperty("--view-height", `${view?.height ?? window.innerHeight}px`);
+    frame.style.setProperty("--view-top", `${view?.offsetTop ?? 0}px`);
+    scene.fit(window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener("resize", fitWindow);
+  window.visualViewport?.addEventListener("resize", () => {
+    fitWindow();
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement) field.scrollIntoView({ block: "nearest" });
+  });
+  window.visualViewport?.addEventListener("scroll", fitWindow);
+  fitWindow();
 
   // --- input -----------------------------------------------------------
   let hideTimer = 0;
@@ -245,9 +413,10 @@ async function boot(): Promise<void> {
       presetMenu.close();
       return;
     }
-    if ([transport, ...panels.map((p) => p.el)].some((el) => path.includes(el))) return;
+    if ([transport, taskBar, toast.el, ...panels.map((p) => p.el)].some((el) => path.includes(el))) return;
     showBar();
   });
+  controls.addEventListener("focusin", showBar); // reached with Tab
   showBar(); // once at launch, so new users see what is there
 
   window.addEventListener("keydown", (e) => {
@@ -255,13 +424,17 @@ async function boot(): Promise<void> {
       closeOverlays();
       return;
     }
-    if (overlays.some((o) => o.isOpen)) return;
+    if (overlays.some((o) => o.isOpen) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.key === " " || e.key === "Enter") && keyboardFocus()) return; // presses the focused button
     const actions: Record<string, () => void> = {
       " ": () => timer.toggle(),
       r: () => timer.reset(),
       n: () => timer.skip(),
       p: () => presetMenu.openWith(settings),
-      t: () => taskPanel.openWith(task),
+      t: openTasks,
+      a: () => taskPanel.openList(true),
+      d: () => suggestPanel.openNow(),
+      h: () => void historyPanel.openHistory(),
       s: () => settingsPanel.openWith(settings),
       f: () => void api.toggle_fullscreen(),
     };

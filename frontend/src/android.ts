@@ -19,6 +19,8 @@ import type { PomodoroTimer, TimerSnapshot } from "./timer";
 /** What isn't part of the timer itself but has to travel with it. */
 export interface SessionInfo {
   sessionId: number | null;
+  taskId: number | null;
+  /** The task's name, for the widget and notifications. */
   task: string;
 }
 
@@ -39,6 +41,8 @@ export interface AndroidHooks {
   setSession: (s: SessionInfo) => void;
   /** Close an open panel; returns false if none was open. */
   closePanel: () => boolean;
+  /** Back on screen: the widget or quick capture may have changed things meanwhile. */
+  onResume?: () => void;
 }
 
 export class AndroidShell {
@@ -60,6 +64,7 @@ export class AndroidShell {
     await App.addListener("resume", () => {
       shell.hidden = false;
       void shell.takeOver();
+      hooks.onResume?.();
     });
     await App.addListener("backButton", () => {
       if (!hooks.closePanel()) void App.minimizeApp();
@@ -85,18 +90,26 @@ export class AndroidShell {
     void (running ? KeepAwake.keepAwake() : KeepAwake.allowSleep()).catch(() => {});
   }
 
+  /** Save right now, and wait until it is stored: for just before the page reloads. */
+  async flush(): Promise<void> {
+    await NativeTimer.save(this.state());
+  }
+
+  private state(): SharedState {
+    return { ...this.hooks.timer.snapshot(), ...this.hooks.getSession(), rev: this.rev };
+  }
+
   /** Save the timer for native code. Several changes in one go are written once, when they settle. */
   save(): void {
     if (this.saveQueued) return;
     this.saveQueued = true;
     queueMicrotask(() => {
       this.saveQueued = false;
-      const state = { ...this.hooks.timer.snapshot(), ...this.hooks.getSession(), rev: this.rev };
-      void NativeTimer.save(state).catch((err) => console.warn("could not save the timer", err));
+      void NativeTimer.save(this.state()).catch((err) => console.warn("could not save the timer", err));
     });
   }
 
-  /** Redraw the widget after the scene or sprite setting has been stored. */
+  /** Redraw the widget and reschedule the reminder after a setting or task has been stored. */
   refreshWidget(): void {
     void NativeTimer.refresh().catch(() => {});
   }
@@ -114,6 +127,6 @@ export class AndroidShell {
     if (state.rev < this.rev) return;
     this.rev = state.rev;
     this.hooks.timer.restore(state);
-    this.hooks.setSession({ sessionId: state.sessionId ?? null, task: state.task ?? "" });
+    this.hooks.setSession({ sessionId: state.sessionId ?? null, taskId: state.taskId ?? null, task: state.task ?? "" });
   }
 }
